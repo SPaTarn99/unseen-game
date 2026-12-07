@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Unseen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#3b2419">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Unseen number game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a quiet solo game at a table
+   IDEA a walnut game table with ivory number tiles and a paper score pad
+   PICTURE the table itself: rivals' racks, face-down piles, your hidden rack
+   COLOUR walnut ground, ivory tiles and paper, five tile inks, gold for your move
+   TYPE Fredoka for numerals and titles + Nunito for text
+   LAYOUT phone: header, table, your rack, pad, sticky prompt; wide: table left, pad right */
+:root{color-scheme:dark;--wood:#3b2419;--wood2:#5a3822;--bar:#22140d;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--wood) radial-gradient(130% 60% at 50% 0%,var(--wood2),var(--wood) 70%) no-repeat;color:var(--cream);font:16px/1.5 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.k0{--c:var(--k0)}.k1{--c:var(--k1)}.k2{--c:var(--k2)}.k3{--c:var(--k3)}.k4{--c:var(--k4)}
+header,main,.bar .in,.rules{max-width:1240px;margin-inline:auto;padding-inline:max(16px,4vw)}
+header{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding-block:14px 8px}
+h1{font:600 34px/1.05 Fredoka,system-ui,sans-serif;margin:0;letter-spacing:-.02em;color:var(--ivory)}
+.sub{font-size:14px;color:#e6d2b5;flex:1 1 8em}
+button{font:800 16px/1.1 Nunito,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--ivory);color:var(--ink);cursor:pointer}
+button:disabled{cursor:default;opacity:1}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.gold{background:var(--gold);color:#2b1a05}
+.ghost{background:transparent;color:var(--cream);box-shadow:inset 0 0 0 2px #f2e4cc66}
+main{display:grid;gap:16px;padding-bottom:18px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.left{display:grid;gap:16px}
+.table{display:grid;gap:12px;padding:12px;border-radius:18px;background:#0000002e}
+.lbl{font-size:14px;font-weight:800;color:#e9d6b8;margin:0 0 6px}
+.opp{display:grid;grid-template-columns:3.4em minmax(0,1fr);align-items:center;gap:8px;padding:6px 8px;border-radius:12px}
+.opp.now{background:#ffffff17}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.mid{display:grid;gap:12px}
+@media(min-width:560px){.mid{grid-template-columns:auto minmax(0,1fr)}}
+.tl{--s:44px;width:var(--s);height:calc(var(--s)*1.1);padding:0;min-height:0;border-radius:10px;display:inline-grid;place-items:center;align-content:center;gap:3px;font:600 calc(var(--s)*.42)/1 Fredoka,system-ui,sans-serif;background:var(--ivory);color:var(--c);box-shadow:0 3px 0 var(--edge),0 6px 10px #0006;flex:none}
+.tl i{display:flex;gap:3px}
+.tl i b{width:5px;height:5px;border-radius:50%;background:currentColor}
+.sm{--s:36px}
+.sm i b{width:4px;height:4px}
+.bk{background:var(--c);color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--c),#000 40%),0 6px 10px #0006}
+.pile{--s:48px;box-shadow:3px -3px 0 -1px color-mix(in srgb,var(--c),#000 25%),6px -6px 0 -2px color-mix(in srgb,var(--c),#000 45%),0 6px 10px #0006;margin:6px 6px 0 0}
+.pile:disabled{filter:brightness(.8) saturate(.8)}
+.pile.zero{opacity:.3}
+.tl.on{transform:translateY(-6px);outline:3px solid var(--gold);outline-offset:2px}
+.talk{font-size:15px;color:#e8d6bb;display:grid;gap:2px;min-height:4.5em}
+.talk span:last-child{color:var(--ivory);font-weight:800}
+.rack{display:grid;grid-template-columns:repeat(5,minmax(0,1fr) minmax(0,1.6fr)) minmax(0,1fr);gap:6px 2px;align-items:start}
+.cl{display:flex;flex-direction:column;align-items:center;gap:6px}
+.nt{height:44px;width:3px;border-radius:2px;background:#f2e4cc40}
+.slot{--s:36px}
+@media(min-width:420px){.slot{--s:44px}.nt{height:50px}}
+.slot.aim{outline:3px solid var(--gold);outline-offset:3px}
+.ch{position:relative;width:100%;max-width:32px;height:32px;border-radius:7px;display:grid;place-items:center;align-content:center;gap:2px;font:600 13px/1 Fredoka,system-ui,sans-serif;background:var(--ivory);color:var(--c);box-shadow:0 2px 0 var(--edge)}
+.ch i{display:flex;gap:2px}
+.ch i b{width:3px;height:3px;border-radius:50%;background:currentColor}
+.ch.no{transform:rotate(-14deg);opacity:.85}
+.ch.yes::after,.ch.no::after{position:absolute;top:-8px;right:-8px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 Nunito,sans-serif}
+.ch.yes::after{content:'✓';background:var(--gold);color:#2b1a05}
+.ch.no::after{content:'✕';background:#2b1d15;color:var(--ivory)}
+.pad{background:var(--paper);color:var(--ink);border-radius:16px;padding:14px;box-shadow:0 10px 24px #0007}
+.padh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pad h2{font:600 24px/1.05 Fredoka,system-ui,sans-serif;margin:0}
+.pad .ghost{color:var(--ink);box-shadow:inset 0 0 0 2px #2b1d1544}
+.pad .arm{background:#b3261e;color:#fff;box-shadow:none}
+.hint{font-size:14px;margin:6px 0 10px;color:#5b4a3d}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.hd{text-align:center;font-size:13px;font-weight:800;line-height:1.2;color:var(--c);padding-bottom:4px;border-bottom:3px solid var(--c);margin-bottom:3px}
+.cell{position:relative;min-height:42px;padding:0;border-radius:9px;background:transparent;color:var(--c);display:grid;place-items:center;align-content:center;gap:3px;font:600 19px/1 Fredoka,system-ui,sans-serif}
+.cell i{display:flex;gap:3px}
+.cell i b{width:4px;height:4px;border-radius:50%;background:currentColor}
+.cell.seen{color:#c4b6a3;text-decoration:line-through}
+.cell.x::after{content:'';position:absolute;inset:5px 22%;background:linear-gradient(to top right,transparent 45%,var(--ink) 45% 55%,transparent 55%),linear-gradient(to top left,transparent 45%,var(--ink) 45% 55%,transparent 55%)}
+.cell.x{opacity:.55}
+.cell.o{box-shadow:inset 0 0 0 3px var(--c);border-radius:50%;background:color-mix(in srgb,var(--c),transparent 88%)}
+.bar{position:sticky;bottom:0;z-index:5;background:var(--bar);box-shadow:0 -6px 16px #0005}
+.bar .in{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding-block:10px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar p{margin:0;flex:1 1 14em;font-weight:800;color:var(--gold)}
+.rules{padding-block:16px 32px;color:#e8d6bb}
+.rules summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.rules li{margin-bottom:6px;max-width:70ch}
+#ov{position:fixed;inset:0;z-index:9;background:#120a06cc;display:grid;place-items:center;padding:16px}
+#ov[hidden]{display:none}
+.card{background:var(--paper);color:var(--ink);border-radius:18px;padding:20px;width:min(100%,430px);max-height:100%;overflow:auto}
+.card h2{font:600 30px/1.05 Fredoka,system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.02em}
+.card p{margin:0 0 12px}
+.card .ghost{color:var(--ink);box-shadow:inset 0 0 0 2px #2b1d1555}
+.go{background:var(--ink);color:var(--paper)}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-weight:800;margin-bottom:6px;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{flex:1 1 4em;position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:grid;place-items:center;min-height:44px;border-radius:10px;box-shadow:inset 0 0 0 2px #2b1d1533;font-weight:800;padding:0 8px;text-align:center}
+.seg input:checked+span{background:var(--ink);color:var(--paper)}
+.seg input:focus-visible+span{outline:3px solid var(--k3);outline-offset:2px}
+.gl{display:grid;grid-template-columns:auto minmax(0,1fr) 5.5em;align-items:center;gap:10px;margin-bottom:8px}
+.gl small{font-size:13px;color:var(--c);font-weight:800}
+.gl input{font:600 20px Fredoka,system-ui,sans-serif;width:100%;min-height:44px;border-radius:10px;border:2px solid #2b1d1566;padding:0 10px;background:#fff;color:var(--ink)}
+.gl input:focus{outline:3px solid var(--k3);outline-offset:1px}
+.err{color:#b3261e;font-weight:800;min-height:1.5em}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
+.new{animation:flip .45s ease-out}
+@media(prefers-reduced-motion:reduce){.new{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Unseen</h1>
+  <span class="sub" id="sub"></span>
+  <button class="gold" id="know" data-a="know">I know my five</button>
+  <button class="ghost" data-a="new">New game</button>
+</header>
+<main>
+  <div class="left">
+    <section class="table" aria-label="Table">
+      <div id="opp"></div>
+      <div class="mid">
+        <div><p class="lbl">Face-down piles</p><div class="row" id="piles"></div></div>
+        <div><p class="lbl">Face up</p><div class="row" id="pool"></div></div>
+      </div>
+      <div class="talk" id="talk" aria-live="polite"></div>
+    </section>
+    <section aria-label="Your hidden tiles">
+      <p class="lbl">Your rack, lowest to highest. You only see the colours.</p>
+      <div class="rack" id="rack"></div>
+    </section>
+  </div>
+  <section class="pad" aria-label="Your pad">
+    <div class="padh"><h2>Your pad</h2><button class="ghost" data-a="erase">Erase pad</button></div>
+    <p class="hint">Grey numbers are on the table. Tap a number to cross it out, again to circle it as yours.</p>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<div class="bar"><div class="in"><p id="msg"></p><div class="row" id="btns"></div></div></div>
+<details class="rules">
+  <summary>How to play</summary>
+  <ul>
+    <li>Everyone has five tiles, one of each colour, standing from lowest to highest. You see every number except your own. Of your own tiles you only see the colours.</li>
+    <li>The numbers run from 1 to 60. Each number has a fixed colour (Red 1, 6, 11 …, Gold 2, 7, 12 …, Green 3, 8 …, Blue 4, 9 …, Violet 5, 10 …) and 1, 2 or 3 dots. Your pad shows all of them.</li>
+    <li>On your turn, flip one face-down tile from a pile of your choice. Then pick any face-up tile and ask one question about it. <b>Where does it sort?</b> puts it in the gap of your rack where it fits. <b>Same dots as…</b> compares its dots with one of your hidden tiles: yes or no.</li>
+    <li>Use what you learn to cross numbers out on your pad. Circle the ones you think are yours.</li>
+    <li>Press <b>I know my five</b> at any time. You get one chance: all five right wins, one mistake and you are out. The computer rivals call as soon as they are sure, sooner on Hard.</li>
+    <li>With no rivals it is a solo puzzle: find your five in as few turns as you can.</li>
+  </ul>
+</details>
+<div id="ov" hidden></div>
+
+<script id="logic">
+const G=(()=>{
+  const CN=['Red','Gold','Green','Blue','Violet'];
+  const col=n=>(n-1)%5;
+  // 1-3 dots per number, four of each count in every colour
+  const dots=n=>1+((((n-1)/5|0)*7+col(n)*5)%12)%3;
+  const ofCol=c=>Array.from({length:12},(_,k)=>5*k+c+1);
+  // lag = rounds a rival waits after it is sure; perfect logic is too fast for a human (see check.mjs)
+  const LV={easy:{smart:false,lag:4},normal:{smart:false,lag:2},hard:{smart:true,lag:0}};
+  const OPTS=[['s',0],['c',0],['c',1],['c',2],['c',3],['c',4]];
+  function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+  function take(S,c){const i=S.sup.findIndex(n=>col(n)===c);return i<0?null:S.sup.splice(i,1)[0]}
+  function newGame(bots,level,r=Math.random){
+    const S={level,sup:shuffle(Array.from({length:60},(_,i)=>i+1),r),pool:[],pub:[],pl:[],turn:0,ph:'reveal',no:0,mt:0,log:[],over:null,marks:{},sel:null,mode:null,last:null};
+    ['You','Nok','Tam','Ploy'].slice(0,bots+1).forEach(name=>S.pl.push({name,t:[0,1,2,3,4].map(c=>take(S,c)).sort((a,b)=>a-b),sort:[],cmp:[],sv:null}));
+    for(let c=0;c<5;c++){const n=take(S,c);S.pool.push(n);S.pub.push(n)}
+    return S;
+  }
+  function seen(S,p){const s=new Set(S.pub);S.pl.forEach((q,i)=>{if(i!==p)q.t.forEach(n=>s.add(n))});return s}
+  // every rising set of five that fits what player p can see and was told
+  function solve(S,p,cap=1e6){
+    const P=S.pl[p],s=seen(S,p),cand=P.t.map(n=>ofCol(col(n)).filter(m=>!s.has(m))),out=[],cur=[];
+    const ok=(i,v)=>P.sort.every(([n,j])=>i<j?v<n:v>n)&&P.cmp.every(([n,k,y])=>k!==i||(dots(v)===dots(n))===y);
+    (function rec(i,lo){
+      if(out.length>=cap)return;
+      if(i===5){out.push(cur.slice());return}
+      for(const v of cand[i])if(v>lo&&ok(i,v)){cur[i]=v;rec(i+1,v)}
+    })(0,0);
+    return out;
+  }
+  function reveal(S,c){const n=take(S,c);if(n!=null){S.pool.push(n);S.pub.push(n)}return n}
+  function clue(S,p,n,type,i){
+    const P=S.pl[p];S.pool.splice(S.pool.indexOf(n),1);
+    if(type==='s'){const j=P.t.filter(x=>x<n).length;P.sort.push([n,j]);return j}
+    const y=dots(P.t[i])===dots(n);P.cmp.push([n,i,y]);return y;
+  }
+  function next(S){S.no++;S.turn=(S.turn+1)%S.pl.length;S.ph=S.sup.length?'reveal':S.pool.length?'clue':'idle';S.sel=null;S.mode=null}
+  function botTurn(S,p,smart,r=Math.random){
+    const d={p};
+    if(S.ph==='reveal'){const cs=[...new Set(S.sup.map(col))];d.flip=reveal(S,cs[r()*cs.length|0])}
+    if(!S.pool.length)return d;
+    let best;
+    if(smart){
+      // pick the question whose answer splits the remaining possibilities most evenly
+      const sols=solve(S,p,20000);let bs=Infinity;
+      for(const n of S.pool)for(const[ty,i]of OPTS){
+        const m=new Map();
+        for(const s of sols){const k=ty==='s'?s.filter(x=>x<n).length:dots(s[i])===dots(n);m.set(k,(m.get(k)||0)+1)}
+        let sc=r()*.5;for(const v of m.values())sc+=v*v;
+        if(sc<bs){bs=sc;best=[n,ty,i]}
+      }
+    }else best=[S.pool[r()*S.pool.length|0],r()<.5?'s':'c',r()*5|0];
+    d.ask=best;d.ans=clue(S,p,...best);
+    return d;
+  }
+  // a rival calls once it is sure and its level's delay has passed
+  function checkCalls(S){
+    const L=LV[S.level].lag*S.pl.length;
+    for(let p=1;p<S.pl.length;p++){
+      const P=S.pl[p];
+      if(solve(S,p,2).length===1){if(P.sv==null)P.sv=S.no;if(S.no-P.sv>=L)return p}
+    }
+    return -1;
+  }
+  return {CN,col,dots,ofCol,LV,newGame,seen,solve,reveal,clue,next,botTurn,checkCalls};
+})();
+</script>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='unseen-v1',ORD=['1st','2nd','3rd','4th','5th'];
+let S=null,tm=0,busy=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pips=n=>'<i>'+'<b></b>'.repeat(G.dots(n))+'</i>';
+const lab=n=>`${G.CN[G.col(n)]} ${n}, ${G.dots(n)} dot${G.dots(n)>1?'s':''}`;
+const tile=(n,cls,a)=>a?`<button class="tl k${G.col(n)} ${cls}" ${a} aria-label="${lab(n)}">${n}${pips(n)}</button>`:`<span class="tl k${G.col(n)} ${cls}" role="img" aria-label="${lab(n)}">${n}${pips(n)}</span>`;
+const chip=(n,cls='')=>`<span class="ch k${G.col(n)} ${cls}" role="img" aria-label="${lab(n)}${cls?', '+(cls==='yes'?'same':'different')+' dots':''}">${n}${pips(n)}</span>`;
+const me=()=>S.pl[0];
+const mine=()=>S.turn===0&&!S.over;
+const circled=c=>{const o=G.ofCol(c).filter(n=>S.marks[n]==='o');return o.length===1?o[0]:null};
+function say(t){S.log.push(t);if(S.log.length>80)S.log.shift()}
+
+function resultText(){
+  const w=S.over.w,t=me().t.join(' · ');
+  if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`Solved in ${S.mt} turns. Your five: ${t}.`;
+  if(w<0)return `Wrong call, so you are out. Your five were ${t}.`;
+  return `${S.pl[w].name} called their five first. Yours were ${t}.`;
+}
+
+function draw(){
+  const P=me(),bots=S.pl.slice(1),N=S.pl.length,cs=P.t.map(G.col),over=!!S.over,last=S.last;
+  S.last=null;
+  $('#sub').textContent=`${bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+S.level:'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
+  $('#know').disabled=over;
+  $('#opp').innerHTML=bots.length?bots.map((b,i)=>`<div class="opp${S.turn===i+1&&!over?' now':''}"><b>${b.name}</b><div class="row">${b.t.map(n=>tile(n,'sm')).join('')}</div></div>`).join(''):'<p class="lbl">Solo puzzle: no rivals.</p>';
+  const canFlip=mine()&&S.ph==='reveal';
+  $('#piles').innerHTML=[0,1,2,3,4].map(c=>{const k=S.sup.filter(n=>G.col(n)===c).length;return `<button class="tl bk pile k${c}${k?'':' zero'}" data-a="flip" data-n="${c}" ${canFlip&&k?'':'disabled'} aria-label="Flip a ${G.CN[c]} tile, ${k} left">${k}</button>`}).join('');
+  const canPick=mine()&&S.ph==='clue';
+  $('#pool').innerHTML=S.pool.map(n=>tile(n,(n===S.sel?'on ':'')+(n===last?'new':''),`data-a="pick" data-n="${n}" ${canPick?'':'disabled'}`)).join('')||'<span class="lbl">None left</span>';
+  $('#talk').innerHTML=S.log.slice(-4).map(t=>`<span>${esc(t)}</span>`).join('');
+  const aim=mine()&&S.mode==='c';
+  let r='';
+  for(let j=0;j<6;j++){
+    r+=`<div class="cl"><div class="nt"></div>${P.sort.filter(s=>s[1]===j).map(([n])=>chip(n)).join('')}</div>`;
+    if(j<5){
+      const c=cs[j],g=circled(c);
+      r+=`<div class="cl"><button class="tl bk slot k${c}${aim?' aim':''}" data-a="slot" data-n="${j}" ${aim?'':'disabled'} aria-label="Your ${ORD[j]} tile, ${G.CN[c]}${over?', '+P.t[j]:''}">${over?P.t[j]:g??'?'}</button>${P.cmp.filter(s=>s[1]===j).map(([n,,y])=>chip(n,y?'yes':'no')).join('')}</div>`;
+    }
+  }
+  $('#rack').innerHTML=r;
+  const seen=G.seen(S,0);
+  let h=[0,1,2,3,4].map(c=>`<div class="hd k${c}">${G.CN[c]}<br>${ORD[cs.indexOf(c)]}</div>`).join('');
+  for(let k=0;k<12;k++)for(let c=0;c<5;c++){
+    const n=5*k+c+1,sn=seen.has(n),m=sn?'seen':S.marks[n]||'';
+    h+=`<button class="cell k${c} ${m}" data-a="mark" data-n="${n}" ${sn?'disabled':''} aria-label="${n}, ${G.dots(n)} dots${m==='seen'?', on the table':m==='x'?', crossed out':m==='o'?', circled':''}">${n}${pips(n)}</button>`;
+  }
+  $('#grid').innerHTML=h;
+  let m,b='';
+  if(over){m=resultText();b='<button class="gold" data-a="new">New game</button>'}
+  else if(!mine())m=`${S.pl[S.turn].name} is playing…`;
+  else if(S.ph==='reveal')m='Your turn: flip a tile from any pile.';
+  else if(S.ph==='idle'){m='No tiles left to flip or ask about.';b='<button data-a="pass">Pass</button>'}
+  else if(S.sel==null)m='Pick a face-up tile to ask about.';
+  else if(S.mode==='c'){m=`Tap your hidden tile to compare with ${S.sel}.`;b='<button class="ghost" data-a="back">Back</button>'}
+  else{m=`Ask about ${S.sel}:`;b='<button class="gold" data-a="sort">Where does it sort?</button><button data-a="cmp">Same dots as…</button>'}
+  $('#msg').textContent=m;
+  $('#btns').innerHTML=b;
+}
+
+function commit(){save();draw()}
+function botSay(d){
+  const P=S.pl[d.p],nm=P.name;
+  if(d.flip!=null){S.last=d.flip;say(`${nm} flipped ${d.flip}.`)}
+  if(!d.ask)return;
+  const[n,ty,i]=d.ask,j=d.ans;
+  say(ty==='s'?`${nm} sorts ${n}: ${j===0?'below all their tiles':j===5?'above all their tiles':`between their ${P.t[j-1]} and ${P.t[j]}`}.`:`${nm} compares ${n} with their ${P.t[i]}: ${j?'same':'different'} dots.`);
+}
+function afterTurn(){
+  if(!S.over){const b=G.checkCalls(S);if(b>0){S.over={w:b};say(`${S.pl[b].name} calls ${S.pl[b].t.join(', ')}. Correct!`)}}
+  commit();
+  if(S.over)resultCard();else runBots();
+}
+function runBots(){
+  clearTimeout(tm);
+  if(!S||S.over||S.turn===0||busy)return;
+  tm=setTimeout(()=>{const d=G.botTurn(S,S.turn,G.LV[S.level].smart);botSay(d);G.next(S);afterTurn()},1100);
+}
+function endMine(){S.mt++;G.next(S);afterTurn()}
+
+function ov(h){const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;busy=true;clearTimeout(tm);o.querySelector('input:checked,input,button')?.focus()}
+function closeOv(){$('#ov').hidden=true;busy=false;runBots()}
+function newForm(){
+  const nb=S?S.pl.length-1:2,lv=S?S.level:'normal';
+  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${['easy','normal','hard'].map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${v[0].toUpperCase()+v.slice(1)}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn and call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form>`);
+}
+function guessForm(){
+  if(S.over)return;
+  const P=me();
+  ov(`<h2>Call your five</h2><p>One chance. One wrong number and you are out.</p><form id="fGuess">${P.t.map((x,i)=>{const c=G.col(x),g=circled(c);return `<label class="gl k${c}"><span class="tl bk sm k${c}" aria-hidden="true">?</span><span>${ORD[i]}<br><small>${G.CN[c]}</small></span><input id="g${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${g??''}" aria-label="${ORD[i]} tile, ${G.CN[c]}"></label>`}).join('')}<p class="err" id="gErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Call it</button></div></form>`);
+}
+function resultCard(){
+  ov(`<h2>${S.over.w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p><div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
+}
+
+const act={
+  flip(c){if(!(mine()&&S.ph==='reveal'))return;const f=G.reveal(S,c);if(f==null)return;S.last=f;S.ph='clue';say(`You flipped ${f}.`);commit()},
+  pick(n){if(!(mine()&&S.ph==='clue'))return;S.sel=n;S.mode=null;draw()},
+  sort(){
+    if(!(mine()&&S.ph==='clue'&&S.sel!=null))return;
+    const n=S.sel,j=G.clue(S,0,n,'s'),t=me().t,cn=i=>G.CN[G.col(t[i])];
+    say(`${n} sorts ${j===0?'below all your tiles':j===5?'above all your tiles':`between your ${cn(j-1)} and ${cn(j)} tiles`}.`);endMine();
+  },
+  cmp(){if(mine()&&S.sel!=null){S.mode='c';draw()}},
+  back(){S.mode=null;draw()},
+  slot(i){if(!(mine()&&S.mode==='c'&&S.sel!=null))return;const n=S.sel,y=G.clue(S,0,n,'c',i);say(`${n} vs your ${G.CN[G.col(me().t[i])]} tile: ${y?'same':'different'} dots.`);endMine()},
+  mark(n){if(S.over)return;const m=S.marks[n];if(!m)S.marks[n]='x';else if(m==='x')S.marks[n]='o';else delete S.marks[n];commit()},
+  erase(_,b){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to erase';return}S.marks={};commit()},
+  pass(){if(mine()&&S.ph==='idle')endMine()},
+  know(){guessForm()},
+  new(){newForm()},
+  close(){closeOv()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;act[b.dataset.a]?.(+b.dataset.n,b)});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target;
+  if(f.id==='fNew'){
+    const d=new FormData(f);
+    clearTimeout(tm);S=G.newGame(+d.get('b'),d.get('l'));say('New deal. You go first.');
+    $('#ov').hidden=true;busy=false;commit();
+  }
+  if(f.id==='fGuess'){
+    const P=me(),g=P.t.map((_,i)=>Number(f.querySelector('#g'+i).value.trim()||NaN));
+    for(let i=0;i<5;i++){
+      const c=G.col(P.t[i]),v=g[i];
+      if(!Number.isInteger(v)||v<1||v>60||G.col(v)!==c){$('#gErr').textContent=`${ORD[i]}: enter one of the ${G.CN[c]} numbers.`;return}
+      if(i&&v<=g[i-1]){$('#gErr').textContent='The numbers must rise from 1st to 5th.';return}
+    }
+    const ok=g.every((v,i)=>v===P.t[i]);
+    S.over={w:ok?0:-1};say(`You call ${g.join(', ')}: ${ok?'correct!':'wrong.'}`);
+    $('#ov').hidden=true;busy=false;commit();resultCard();
+  }
+});
+
+function start(d){
+  S=(d&&d.S)||load();
+  if(!S||!S.pl){S=G.newGame(2,'normal');say('New deal. You go first.');save()}
+  draw();
+  if(S.over)resultCard();else runBots();
+}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+// offline copy only on GitHub Pages; the Claude artifact frame refuses service workers
+if('serviceWorker' in navigator&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
