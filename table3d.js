@@ -38,7 +38,7 @@ export async function mountTable(box, G, on) {
   box.append(labs);
 
   const scene = new THREE.Scene();
-  const BG = '#1e0d36';
+  const BG = '#2c1c12'; // dark walnut, the same as the page around the table
   scene.background = new THREE.Color(BG);
   scene.fog = new THREE.Fog(BG, 30, 60);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -49,9 +49,9 @@ export async function mountTable(box, G, on) {
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
-  const rim = new THREE.DirectionalLight('#c9a6ff', 0.9);
+  const rim = new THREE.DirectionalLight('#ffe9d2', 0.6);
   rim.position.set(2, 7, -14);
-  scene.add(key, key.target, rim, new THREE.HemisphereLight('#e6dcff', '#2a1247', 0.35));
+  scene.add(key, key.target, rim, new THREE.HemisphereLight('#fff4e6', '#3a2414', 0.35));
 
   const canvasTex = (w, h, draw, repeat) => {
     const c = document.createElement('canvas');
@@ -68,14 +68,30 @@ export async function mountTable(box, G, on) {
     for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * amp; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
     g.putImageData(d, 0, 0);
   };
-  const felt = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#56298b'; g.fillRect(0, 0, w, h); noise(g, w, h, 16); }, 14);
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({map: felt, roughness: 0.96}));
+  // light maple table top: four planks per tile running away from you, with grain, seams and an end joint each
+  const planks = canvasTex(1024, 1024, (g, w, h) => {
+    const d = g.createImageData(w, h), P = 4, pw = w / P;
+    for (let i = 0; i < P; i++) {
+      const tone = [1, 0.95, 1.03, 0.97][i], ph = i * 2.3, joint = (i * 389 + 200) % h;
+      for (let y = 0; y < h; y++) for (let u = 0; u < pw; u++) {
+        const wave = u + 9 * Math.sin(y * 0.006 + ph) + 4 * Math.sin(y * 0.021 + ph * 3);
+        const line = Math.pow(Math.abs(Math.sin(wave * 0.21 + Math.sin(wave * 0.037) * 2)), 14);
+        const figure = 0.04 * Math.sin(wave * 0.05 + y * 0.002);
+        const seam = u < 2 || u > pw - 3 || Math.abs(y - joint) < 1.5 ? 0.72 : 1;
+        const k = tone * seam * (1 - 0.13 * line + figure + (Math.random() - 0.5) * 0.035), o = (y * w + i * pw + u) * 4;
+        d.data[o] = 232 * k; d.data[o + 1] = 196 * k; d.data[o + 2] = 150 * k; d.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(d, 0, 0);
+  }, 5);
+  planks.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({map: planks, roughness: 0.48, envMapIntensity: 0.7}));
   table.rotation.x = -Math.PI / 2;
   table.receiveShadow = true;
   scene.add(table);
   const wood = canvasTex(512, 128, (g, w, h) => {
-    g.fillStyle = '#b8814c'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y++) { const s = Math.sin(y * 0.35 + Math.sin(y * 0.05) * 4) * 0.5 + 0.5; g.fillStyle = `rgba(90,50,20,${0.08 + s * 0.12})`; g.fillRect(0, y, w, 1); }
+    g.fillStyle = '#7a4a2a'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) { const s = Math.sin(y * 0.35 + Math.sin(y * 0.05) * 4) * 0.5 + 0.5; g.fillStyle = `rgba(40,18,6,${0.1 + s * 0.16})`; g.fillRect(0, y, w, 1); }
     noise(g, w, h, 10);
   });
 
@@ -324,7 +340,7 @@ export async function mountTable(box, G, on) {
   function say(k, text) {
     if (!S0 || k >= N) return;
     const [x, y] = k ? proj(k, 0, 3.6, -0.7) : proj(0, 0, 3.2, 0), b = document.createElement('div');
-    b.className = 't3say'; b.textContent = text; b.style.left = x + 'px'; b.style.top = y + 'px';
+    b.className = 't3say'; b.textContent = text; b.style.left = Math.min(Math.max(x, 100), box.clientWidth - 100) + 'px'; b.style.top = y + 'px';
     box.append(b);
     setTimeout(() => b.remove(), 1700 * speed + 300);
   }

@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Unseen">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#1e0d36">
+<meta name="theme-color" content="#2c1c12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Unseen number game</title>
@@ -17,13 +17,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a quiet solo game at a table
-   IDEA a felt game table with glossy plastic pieces on wooden racks and a paper score pad
+   IDEA a light maple game table with glossy plastic pieces on walnut racks and a paper score pad
    PICTURE the table itself in 3D (table3d.js): rivals' racks, the face-down heap, your rack from behind
-   COLOUR deep purple felt (the box tone), ivory pieces and paper, five piece colours, gold for your move
+   COLOUR light maple table in a dark walnut room, ivory pieces and paper, five piece colours, gold for your move
    TYPE Fredoka for numerals and titles + Nunito for text
    LAYOUT phone: header, 3D table, sticky prompt, pad as a bottom sheet; wide: table left, pad right
    The flat table below the 3D one stays for screen readers and for phones without WebGL. */
-:root{color-scheme:dark;--wood:#1e0d36;--wood2:#3a1a66;--bar:#140823;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
+:root{color-scheme:dark;--wood:#2c1c12;--wood2:#4a3020;--bar:#1c120b;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--wood) radial-gradient(130% 60% at 50% 0%,var(--wood2),var(--wood) 70%) no-repeat;color:var(--cream);font:16px/1.5 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -97,7 +97,7 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .rules{padding-block:16px 32px;color:#e8d6bb}
 .rules summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .rules li{margin-bottom:6px;max-width:70ch}
-#ov{position:fixed;inset:0;z-index:9;background:#0d0618cc;display:grid;place-items:center;padding:16px}
+#ov{position:fixed;inset:0;z-index:9;background:#120a06cc;display:grid;place-items:center;padding:16px}
 #ov[hidden]{display:none}
 .card{background:var(--paper);color:var(--ink);border-radius:18px;padding:20px;width:min(100%,430px);max-height:100%;overflow:auto}
 .card h2{font:600 30px/1.05 Fredoka,system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.02em}
@@ -127,14 +127,14 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
 .stage canvas{display:block;width:100%;height:100%;touch-action:manipulation}
 .t3labs{position:absolute;inset:0;pointer-events:none}
 .t3lab,.t3guess,.t3say{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap}
-.t3lab{font:800 14px/1 Nunito,system-ui,sans-serif;color:#e6dcff;padding:5px 10px;border-radius:99px;background:#14082399}
+.t3lab{font:800 14px/1 Nunito,system-ui,sans-serif;color:var(--cream);padding:5px 10px;border-radius:99px;background:#1c120bb3}
 .t3lab.now{background:var(--gold);color:#2b1a05}
 .t3guess{font:600 15px/1 Fredoka,system-ui,sans-serif;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--ink);box-shadow:0 2px 6px #0008}
-.t3say{transform:translate(-50%,-100%);max-width:70%;white-space:normal;text-align:center;font:800 14px/1.25 Nunito,system-ui,sans-serif;padding:7px 12px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 4px 12px #0008;animation:pop .2s ease-out}
+.t3say{transform:translate(-50%,-100%);width:max-content;max-width:190px;white-space:normal;text-align:center;font:800 14px/1.25 Nunito,system-ui,sans-serif;padding:7px 12px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 4px 12px #0008;animation:pop .2s ease-out}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-80%)}}
 @media(prefers-reduced-motion:reduce){.t3say{animation:none}}
 .padb,.padx{display:none}
-.padb{position:absolute;right:12px;bottom:12px;z-index:2;gap:6px;background:#140823d9;color:var(--ivory);box-shadow:inset 0 0 0 2px #e6dcff40}
+.padb{position:absolute;right:12px;bottom:12px;z-index:2;gap:6px;background:#1c120bd9;color:var(--ivory);box-shadow:inset 0 0 0 2px #f2e4cc40}
 .padb b{margin-left:6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#2b1a05;font-size:13px;display:inline-grid;place-items:center}
 .padb b[hidden]{display:none}
 body.td .flat3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -143,11 +143,11 @@ body.td .stage{display:block;height:clamp(340px,calc(100svh - 270px),780px)}
 body.td .talk{min-height:3em;padding-inline:4px}
 body.td .talk span:nth-last-child(n+3){display:none}
 @media(max-width:899px){
-  body.td .padb,body.td .padx{display:inline-flex;align-items:center}
-  body.td .pad{position:fixed;inset:auto 0 0;z-index:8;max-height:90svh;overflow:auto;border-radius:20px 20px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateY(105%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
+  body.td:not(.dock) .padb,body.td:not(.dock) .padx{display:inline-flex;align-items:center}
+  body.td:not(.dock) .pad{position:fixed;inset:auto 0 0;z-index:8;max-height:90svh;overflow:auto;border-radius:20px 20px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateY(105%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
   body.td.padopen .pad{transform:none;visibility:visible;transition:transform .3s ease}
 }
-@media(prefers-reduced-motion:reduce){body.td .pad{transition:none}}
+@media(prefers-reduced-motion:reduce){body.td:not(.dock) .pad{transition:none}}
 /* settings card */
 .opt{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:800}
 .opt input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}
@@ -277,11 +277,14 @@ const G=(()=>{
 const $=s=>document.querySelector(s);
 const KEY='unseen-v1',ORD=['1st','2nd','3rd','4th','5th'],SH=['●','▲','■','◆','★'];
 // T3: the 3D table once it has loaded; ev: what just happened, so the table can animate it
-let S=null,tm=0,busy=false,T3=null,ev=null,padSeen=new Set(),padFor='';
+let S=null,tm=0,busy=false,T3=null,ev=null,padSeen=new Set(),padFor='',padInView=false;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const save=()=>lsSet(KEY,S),load=()=>lsGet(KEY);
-const prefs={sound:true,fast:false,cb:false,hint:false,...lsGet('unseen-prefs')};
+const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,...lsGet('unseen-prefs')};
+// dock: the pad sits under the table instead of behind the Pad button
+const applyPrefs=()=>{document.body.classList.toggle('dock',prefs.dock);T3?.setPrefs(prefs)};
+applyPrefs();
 const stats=()=>({played:0,won:0,best:null,...lsGet('unseen-stats')});
 
 // sounds go through Web Audio; iOS only lets it start inside a tap
@@ -337,7 +340,7 @@ function draw(){
   const seen=G.seen(S,0),gid=S.pl.map(p=>p.t.join()).join('|');
   // newly seen numbers get struck through with a pencil sound, but only while the pad is in view
   if(gid!==padFor){padFor=gid;padSeen=new Set(seen)}
-  const show=!T3||innerWidth>=900||document.body.classList.contains('padopen'),fresh=[...seen].filter(n=>!padSeen.has(n)).sort((a,b)=>a-b);
+  const show=!T3||padInView,fresh=[...seen].filter(n=>!padSeen.has(n)).sort((a,b)=>a-b);
   if(show)fresh.forEach((n,k)=>{padSeen.add(n);if(k<6)snd('strike',150+k*150)});
   $('#padn').hidden=show||!fresh.length;
   $('#padn').textContent=fresh.length;
@@ -412,7 +415,7 @@ function guessForm(){
 }
 function prefsForm(){
   const st=stats(),o=(k,t,s)=>`<label class="opt"><input type="checkbox" name="${k}" ${prefs[k]?'checked':''}><span>${t}<small>${s}</small></span></label>`;
-  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
+  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
 }
 function resultCard(){
   ov(`<h2>${S.over.w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p><div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
@@ -430,7 +433,7 @@ const act={
   cmp(){if(mine()&&S.sel!=null){S.mode='c';draw()}},
   back(){S.mode=null;draw()},
   slot(i){if(!(mine()&&S.mode==='c'&&S.sel!=null))return;const n=S.sel,y=G.clue(S,0,n,'c',i);ev={ask:n,ty:'c',ans:y};say(`${n} vs your ${G.CN[G.col(me().t[i])]} tile: ${y?'same':'different'} dots.`);endMine()},
-  pad(){document.body.classList.toggle('padopen');draw()},
+  pad(){document.body.classList.toggle('padopen')},
   prefs(){prefsForm()},
   mark(n){if(S.over)return;const m=S.marks[n];if(!m)S.marks[n]='x';else if(m==='x')S.marks[n]='o';else delete S.marks[n];commit()},
   erase(_,b){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to erase';return}S.marks={};commit()},
@@ -464,7 +467,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',e=>{
   const i=e.target;
   if(i.form?.id!=='fPrefs')return;
-  prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);T3?.setPrefs(prefs);draw();
+  prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();draw();
 });
 
 // taps on the 3D table: a heap piece flips that very piece, a face-up one is picked, one of yours answers "same dots as…"
@@ -491,6 +494,9 @@ async function mount3d(){
     if(S)draw();
   }catch(e){T3=null;document.body.classList.remove('td');console.warn('3D table unavailable, using the flat one.',e)}
 }
+
+// new numbers are struck through when the pad comes into view, so the pencil is seen and heard
+new IntersectionObserver(es=>{const v=es[0].isIntersecting;if(v!==padInView){padInView=v;if(v&&S)draw()}},{threshold:.15}).observe($('.pad'));
 
 function start(d){
   S=(d&&d.S)||load();
