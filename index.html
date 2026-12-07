@@ -7,21 +7,23 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Unseen">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#3b2419">
+<meta name="theme-color" content="#1e0d36">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Unseen number game</title>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a quiet solo game at a table
-   IDEA a walnut game table with ivory number tiles and a paper score pad
-   PICTURE the table itself: rivals' racks, face-down piles, your hidden rack
-   COLOUR walnut ground, ivory tiles and paper, five tile inks, gold for your move
+   IDEA a felt game table with glossy plastic pieces on wooden racks and a paper score pad
+   PICTURE the table itself in 3D (table3d.js): rivals' racks, the face-down heap, your rack from behind
+   COLOUR deep purple felt (the box tone), ivory pieces and paper, five piece colours, gold for your move
    TYPE Fredoka for numerals and titles + Nunito for text
-   LAYOUT phone: header, table, your rack, pad, sticky prompt; wide: table left, pad right */
-:root{color-scheme:dark;--wood:#3b2419;--wood2:#5a3822;--bar:#22140d;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
+   LAYOUT phone: header, 3D table, sticky prompt, pad as a bottom sheet; wide: table left, pad right
+   The flat table below the 3D one stays for screen readers and for phones without WebGL. */
+:root{color-scheme:dark;--wood:#1e0d36;--wood2:#3a1a66;--bar:#140823;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--wood) radial-gradient(130% 60% at 50% 0%,var(--wood2),var(--wood) 70%) no-repeat;color:var(--cream);font:16px/1.5 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -81,7 +83,11 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .cell{position:relative;min-height:42px;padding:0;border-radius:9px;background:transparent;color:var(--c);display:grid;place-items:center;align-content:center;gap:3px;font:600 19px/1 Fredoka,system-ui,sans-serif}
 .cell i{display:flex;gap:3px}
 .cell i b{width:4px;height:4px;border-radius:50%;background:currentColor}
-.cell.seen{color:#c4b6a3;text-decoration:line-through}
+.cell.seen{color:#c4b6a3}
+/* numbers on the table get a pencil line; new ones are drawn in when the pad is in view */
+.cell.seen::before{content:'';position:absolute;left:16%;right:16%;top:44%;height:2.5px;border-radius:2px;background:#7d6c5a;transform:rotate(-14deg);transform-origin:left center}
+.cell.fresh::before{animation:strike .32s cubic-bezier(.3,.7,.4,1) var(--d) both}
+@keyframes strike{from{transform:rotate(-14deg) scaleX(0)}}
 .cell.x::after{content:'';position:absolute;inset:5px 22%;background:linear-gradient(to top right,transparent 45%,var(--ink) 45% 55%,transparent 55%),linear-gradient(to top left,transparent 45%,var(--ink) 45% 55%,transparent 55%)}
 .cell.x{opacity:.55}
 .cell.o{box-shadow:inset 0 0 0 3px var(--c);border-radius:50%;background:color-mix(in srgb,var(--c),transparent 88%)}
@@ -91,7 +97,7 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .rules{padding-block:16px 32px;color:#e8d6bb}
 .rules summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .rules li{margin-bottom:6px;max-width:70ch}
-#ov{position:fixed;inset:0;z-index:9;background:#120a06cc;display:grid;place-items:center;padding:16px}
+#ov{position:fixed;inset:0;z-index:9;background:#0d0618cc;display:grid;place-items:center;padding:16px}
 #ov[hidden]{display:none}
 .card{background:var(--paper);color:var(--ink);border-radius:18px;padding:20px;width:min(100%,430px);max-height:100%;overflow:auto}
 .card h2{font:600 30px/1.05 Fredoka,system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.02em}
@@ -114,7 +120,43 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
 .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
 .new{animation:flip .45s ease-out}
-@media(prefers-reduced-motion:reduce){.new{animation:none}}
+@media(prefers-reduced-motion:reduce){.new,.cell.fresh::before{animation:none}}
+/* 3D table: the canvas fills the stage, names and speech sit on top of it */
+.ic{padding:0;width:44px;display:inline-grid;place-items:center}
+.stage{display:none;position:relative;overflow:hidden}
+.stage canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.t3labs{position:absolute;inset:0;pointer-events:none}
+.t3lab,.t3guess,.t3say{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap}
+.t3lab{font:800 14px/1 Nunito,system-ui,sans-serif;color:#e6dcff;padding:5px 10px;border-radius:99px;background:#14082399}
+.t3lab.now{background:var(--gold);color:#2b1a05}
+.t3guess{font:600 15px/1 Fredoka,system-ui,sans-serif;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--ink);box-shadow:0 2px 6px #0008}
+.t3say{transform:translate(-50%,-100%);max-width:70%;white-space:normal;text-align:center;font:800 14px/1.25 Nunito,system-ui,sans-serif;padding:7px 12px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 4px 12px #0008;animation:pop .2s ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-80%)}}
+@media(prefers-reduced-motion:reduce){.t3say{animation:none}}
+.padb,.padx{display:none}
+.padb{position:absolute;right:12px;bottom:12px;z-index:2;gap:6px;background:#140823d9;color:var(--ivory);box-shadow:inset 0 0 0 2px #e6dcff40}
+.padb b{margin-left:6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#2b1a05;font-size:13px;display:inline-grid;place-items:center}
+.padb b[hidden]{display:none}
+body.td .flat3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.td .table{padding:0;background:none}
+body.td .stage{display:block;height:clamp(340px,calc(100svh - 270px),780px)}
+body.td .talk{min-height:3em;padding-inline:4px}
+body.td .talk span:nth-last-child(n+3){display:none}
+@media(max-width:899px){
+  body.td .padb,body.td .padx{display:inline-flex;align-items:center}
+  body.td .pad{position:fixed;inset:auto 0 0;z-index:8;max-height:90svh;overflow:auto;border-radius:20px 20px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateY(105%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
+  body.td.padopen .pad{transform:none;visibility:visible;transition:transform .3s ease}
+}
+@media(prefers-reduced-motion:reduce){body.td .pad{transition:none}}
+/* settings card */
+.opt{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:800}
+.opt input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.opt small{display:block;font-weight:500;color:#5b4a3d}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px;text-align:center}
+.stats b{display:block;font:600 26px/1.1 Fredoka,system-ui,sans-serif}
+.stats span{font-size:13px;color:#5b4a3d}
+.credit{font-size:13px;color:#5b4a3d}
+.credit a{color:inherit}
 </style>
 </head>
 <body>
@@ -123,24 +165,26 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
   <span class="sub" id="sub"></span>
   <button class="gold" id="know" data-a="know">I know my five</button>
   <button class="ghost" data-a="new">New game</button>
+  <button class="ghost ic" data-a="prefs" aria-label="Settings and stats"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.6"/><circle cx="10" cy="17" r="2.6"/></svg></button>
 </header>
 <main>
   <div class="left">
     <section class="table" aria-label="Table">
-      <div id="opp"></div>
-      <div class="mid">
+      <div class="stage" id="stage"><button class="padb" data-a="pad" aria-label="Open your pad"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg>Pad<b id="padn" hidden></b></button></div>
+      <div id="opp" class="flat3"></div>
+      <div class="mid flat3">
         <div><p class="lbl">Face-down piles</p><div class="row" id="piles"></div></div>
         <div><p class="lbl">Face up</p><div class="row" id="pool"></div></div>
       </div>
       <div class="talk" id="talk" aria-live="polite"></div>
     </section>
-    <section aria-label="Your hidden tiles">
+    <section class="flat3" aria-label="Your hidden tiles">
       <p class="lbl">Your rack, lowest to highest. You only see the colours.</p>
       <div class="rack" id="rack"></div>
     </section>
   </div>
   <section class="pad" aria-label="Your pad">
-    <div class="padh"><h2>Your pad</h2><button class="ghost" data-a="erase">Erase pad</button></div>
+    <div class="padh"><h2>Your pad</h2><div class="row"><button class="ghost" data-a="erase">Erase pad</button><button class="go padx" data-a="pad">Done</button></div></div>
     <p class="hint">Grey numbers are on the table. Tap a number to cross it out, again to circle it as yours.</p>
     <div class="grid" id="grid"></div>
   </section>
@@ -149,9 +193,9 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
 <details class="rules">
   <summary>How to play</summary>
   <ul>
-    <li>Everyone has five tiles, one of each colour, standing from lowest to highest. You see every number except your own. Of your own tiles you only see the colours.</li>
+    <li>Everyone has five pieces, one of each colour, standing on a rack from lowest to highest. You see every number except your own. Of your own pieces you only see the backs, so only the colours.</li>
     <li>The numbers run from 1 to 60. Each number has a fixed colour (Red 1, 6, 11 …, Gold 2, 7, 12 …, Green 3, 8 …, Blue 4, 9 …, Violet 5, 10 …) and 1, 2 or 3 dots. Your pad shows all of them.</li>
-    <li>On your turn, flip one face-down tile from a pile of your choice. Then pick any face-up tile and ask one question about it. <b>Where does it sort?</b> puts it in the gap of your rack where it fits. <b>Same dots as…</b> compares its dots with one of your hidden tiles: yes or no.</li>
+    <li>On your turn, flip one face-down piece: tap any piece in the heap in the middle. Then pick any face-up piece and ask one question about it. <b>Where does it sort?</b> puts it in front of your rack, in the gap where it fits. <b>Same dots as…</b> compares its dots with one of your pieces (tap it): yes or no.</li>
     <li>Use what you learn to cross numbers out on your pad. Circle the ones you think are yours.</li>
     <li>Press <b>I know my five</b> at any time. You get one chance: all five right wins, one mistake and you are out. The computer rivals call once they are sure: the harder the level, the sooner.</li>
     <li>With no rivals it is a solo puzzle: find your five in as few turns as you can.</li>
@@ -231,10 +275,25 @@ const G=(()=>{
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='unseen-v1',ORD=['1st','2nd','3rd','4th','5th'];
-let S=null,tm=0,busy=false;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+const KEY='unseen-v1',ORD=['1st','2nd','3rd','4th','5th'],SH=['●','▲','■','◆','★'];
+// T3: the 3D table once it has loaded; ev: what just happened, so the table can animate it
+let S=null,tm=0,busy=false,T3=null,ev=null,padSeen=new Set(),padFor='';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const save=()=>lsSet(KEY,S),load=()=>lsGet(KEY);
+const prefs={sound:true,fast:false,cb:false,hint:false,...lsGet('unseen-prefs')};
+const stats=()=>({played:0,won:0,best:null,...lsGet('unseen-stats')});
+
+// sounds go through Web Audio; iOS only lets it start inside a tap
+const AC=window.AudioContext||window.webkitAudioContext,SND={};
+let ac=null;
+function unlock(){
+  if(!AC)return;
+  if(!ac){ac=new AC();['pick','flip','land','slide','ask','yes','no','win','lose','strike'].forEach(k=>fetch(`sounds/${k}.mp3`).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(x=>{SND[k]=x}).catch(()=>{}))}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+}
+['pointerdown','touchend','keydown'].forEach(t=>addEventListener(t,unlock));
+function snd(k,ms=0){if(!prefs.sound||!ac||!SND[k])return;const s=ac.createBufferSource();s.buffer=SND[k];s.connect(ac.destination);s.start(ac.currentTime+ms/1000)}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const pips=n=>'<i>'+'<b></b>'.repeat(G.dots(n))+'</i>';
 const lab=n=>`${G.CN[G.col(n)]} ${n}, ${G.dots(n)} dot${G.dots(n)>1?'s':''}`;
@@ -255,7 +314,9 @@ function resultText(){
 function draw(){
   const P=me(),bots=S.pl.slice(1),N=S.pl.length,cs=P.t.map(G.col),over=!!S.over,last=S.last;
   S.last=null;
-  $('#sub').textContent=`${bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
+  let sub=`${bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
+  if(prefs.hint&&!over){const k=G.solve(S,0,1001).length;sub+=k===1?' · only one set fits: call it!':` · ${k>1000?'1000+':k} sets still fit`}
+  $('#sub').textContent=sub;
   $('#know').disabled=over;
   $('#opp').innerHTML=bots.length?bots.map((b,i)=>`<div class="opp${S.turn===i+1&&!over?' now':''}"><b>${b.name}</b><div class="row">${b.t.map(n=>tile(n,'sm')).join('')}</div></div>`).join(''):'<p class="lbl">Solo puzzle: no rivals.</p>';
   const canFlip=mine()&&S.ph==='reveal';
@@ -273,42 +334,68 @@ function draw(){
     }
   }
   $('#rack').innerHTML=r;
-  const seen=G.seen(S,0);
-  let h=[0,1,2,3,4].map(c=>`<div class="hd k${c}">${G.CN[c]}<br>${ORD[cs.indexOf(c)]}</div>`).join('');
+  const seen=G.seen(S,0),gid=S.pl.map(p=>p.t.join()).join('|');
+  // newly seen numbers get struck through with a pencil sound, but only while the pad is in view
+  if(gid!==padFor){padFor=gid;padSeen=new Set(seen)}
+  const show=!T3||innerWidth>=900||document.body.classList.contains('padopen'),fresh=[...seen].filter(n=>!padSeen.has(n)).sort((a,b)=>a-b);
+  if(show)fresh.forEach((n,k)=>{padSeen.add(n);if(k<6)snd('strike',150+k*150)});
+  $('#padn').hidden=show||!fresh.length;
+  $('#padn').textContent=fresh.length;
+  let h=[0,1,2,3,4].map(c=>`<div class="hd k${c}">${prefs.cb?SH[c]+' ':''}${G.CN[c]}<br>${ORD[cs.indexOf(c)]}</div>`).join('');
   for(let k=0;k<12;k++)for(let c=0;c<5;c++){
-    const n=5*k+c+1,sn=seen.has(n),m=sn?'seen':S.marks[n]||'';
-    h+=`<button class="cell k${c} ${m}" data-a="mark" data-n="${n}" ${sn?'disabled':''} aria-label="${n}, ${G.dots(n)} dots${m==='seen'?', on the table':m==='x'?', crossed out':m==='o'?', circled':''}">${n}${pips(n)}</button>`;
+    const n=5*k+c+1,sn=seen.has(n),m=sn?'seen':S.marks[n]||'',f=show?fresh.indexOf(n):-1;
+    h+=`<button class="cell k${c} ${m}${f<0?'':` fresh" style="--d:${150+Math.min(f,8)*150}ms`}" data-a="mark" data-n="${n}" ${sn?'disabled':''} aria-label="${n}, ${G.dots(n)} dots${m==='seen'?', on the table':m==='x'?', crossed out':m==='o'?', circled':''}">${n}${pips(n)}</button>`;
   }
   $('#grid').innerHTML=h;
   let m,b='';
   if(over){m=resultText();b='<button class="gold" data-a="new">New game</button>'}
   else if(!mine())m=`${S.pl[S.turn].name} is playing…`;
-  else if(S.ph==='reveal')m='Your turn: flip a tile from any pile.';
+  else if(S.ph==='reveal')m=T3?'Your turn: tap a face-down piece to flip it.':'Your turn: flip a tile from any pile.';
   else if(S.ph==='idle'){m='No tiles left to flip or ask about.';b='<button data-a="pass">Pass</button>'}
-  else if(S.sel==null)m='Pick a face-up tile to ask about.';
-  else if(S.mode==='c'){m=`Tap your hidden tile to compare with ${S.sel}.`;b='<button class="ghost" data-a="back">Back</button>'}
+  else if(S.sel==null)m=T3?'Tap a face-up piece to ask about it.':'Pick a face-up tile to ask about.';
+  else if(S.mode==='c'){m=T3?`Tap one of your pieces to compare with ${S.sel}.`:`Tap your hidden tile to compare with ${S.sel}.`;b='<button class="ghost" data-a="back">Back</button>'}
   else{m=`Ask about ${S.sel}:`;b='<button class="gold" data-a="sort">Where does it sort?</button><button data-a="cmp">Same dots as…</button>'}
   $('#msg').textContent=m;
   $('#btns').innerHTML=b;
+  if(T3)T3.update(S,ev,{sel:S.sel,canPick,aim,over,guess:P.t.map(n=>circled(G.col(n)))});
+  if(ev){
+    // the answer sounds once the asked piece has landed
+    if(!T3&&ev.flip!=null)snd('flip');
+    if(ev.ans!=null)snd(ev.ty==='c'?(ev.ans?'yes':'no'):'ask',(T3?T3.pending():0)+80);
+    if(T3&&ev.bubble)T3.say(ev.p,ev.bubble);
+    ev=null;
+  }
 }
 
 function commit(){save();draw()}
 function botSay(d){
   const P=S.pl[d.p],nm=P.name;
+  ev={p:d.p,flip:d.flip};
   if(d.flip!=null){S.last=d.flip;say(`${nm} flipped ${d.flip}.`)}
   if(!d.ask)return;
   const[n,ty,i]=d.ask,j=d.ans;
+  Object.assign(ev,{ask:n,ty,ans:j,bubble:ty==='s'?`Where does ${n} go?`:`${n}: same dots as my ${ORD[i]}?`});
   say(ty==='s'?`${nm} sorts ${n}: ${j===0?'below all their tiles':j===5?'above all their tiles':`between their ${P.t[j-1]} and ${P.t[j]}`}.`:`${nm} compares ${n} with their ${P.t[i]}: ${j?'same':'different'} dots.`);
 }
-function afterTurn(){
-  if(!S.over){const b=G.checkCalls(S);if(b>0){S.over={w:b};say(`${S.pl[b].name} calls ${S.pl[b].t.join(', ')}. Correct!`)}}
-  commit();
-  if(S.over)resultCard();else runBots();
+function record(){
+  const st=stats();
+  st.played++;
+  if(S.over.w===0){st.won++;if(S.pl.length===1&&(st.best==null||S.mt<st.best))st.best=S.mt}
+  lsSet('unseen-stats',st);
+  snd(S.over.w===0?'win':'lose',T3?700:0);
 }
-function runBots(){
+// on the 3D table, let your rack turn round before the result card covers it
+function ended(){const g=S;setTimeout(()=>{if(S===g&&!busy)resultCard()},T3?1400:0)}
+function afterTurn(){
+  if(!S.over){const b=G.checkCalls(S);if(b>0){S.over={w:b};say(`${S.pl[b].name} calls ${S.pl[b].t.join(', ')}. Correct!`);record()}}
+  commit();
+  if(S.over)ended();else runBots();
+}
+// a rival waits for the last move to land; a tap on the table hurries it (ms)
+function runBots(ms){
   clearTimeout(tm);
   if(!S||S.over||S.turn===0||busy)return;
-  tm=setTimeout(()=>{const d=G.botTurn(S,S.turn,G.LV[S.level].smart);botSay(d);G.next(S);afterTurn()},1100);
+  tm=setTimeout(()=>{const d=G.botTurn(S,S.turn,G.LV[S.level].smart);botSay(d);G.next(S);afterTurn()},ms??Math.max(prefs.fast?600:1100,(T3?T3.pending():0)+350));
 }
 function endMine(){S.mt++;G.next(S);afterTurn()}
 
@@ -323,21 +410,28 @@ function guessForm(){
   const P=me();
   ov(`<h2>Call your five</h2><p>One chance. One wrong number and you are out.</p><form id="fGuess">${P.t.map((x,i)=>{const c=G.col(x),g=circled(c);return `<label class="gl k${c}"><span class="tl bk sm k${c}" aria-hidden="true">?</span><span>${ORD[i]}<br><small>${G.CN[c]}</small></span><input id="g${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${g??''}" aria-label="${ORD[i]} tile, ${G.CN[c]}"></label>`}).join('')}<p class="err" id="gErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Call it</button></div></form>`);
 }
+function prefsForm(){
+  const st=stats(),o=(k,t,s)=>`<label class="opt"><input type="checkbox" name="${k}" ${prefs[k]?'checked':''}><span>${t}<small>${s}</small></span></label>`;
+  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
+}
 function resultCard(){
   ov(`<h2>${S.over.w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p><div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
 }
 
 const act={
-  flip(c){if(!(mine()&&S.ph==='reveal'))return;const f=G.reveal(S,c);if(f==null)return;S.last=f;S.ph='clue';say(`You flipped ${f}.`);commit()},
-  pick(n){if(!(mine()&&S.ph==='clue'))return;S.sel=n;S.mode=null;draw()},
+  flip(c){if(!(mine()&&S.ph==='reveal'))return;const f=G.reveal(S,c);if(f==null)return;S.last=f;ev={flip:f};S.ph='clue';say(`You flipped ${f}.`);commit()},
+  pick(n){if(!(mine()&&S.ph==='clue'))return;S.sel=n;S.mode=null;snd('pick');draw()},
   sort(){
     if(!(mine()&&S.ph==='clue'&&S.sel!=null))return;
     const n=S.sel,j=G.clue(S,0,n,'s'),t=me().t,cn=i=>G.CN[G.col(t[i])];
+    ev={ask:n,ty:'s',ans:j};
     say(`${n} sorts ${j===0?'below all your tiles':j===5?'above all your tiles':`between your ${cn(j-1)} and ${cn(j)} tiles`}.`);endMine();
   },
   cmp(){if(mine()&&S.sel!=null){S.mode='c';draw()}},
   back(){S.mode=null;draw()},
-  slot(i){if(!(mine()&&S.mode==='c'&&S.sel!=null))return;const n=S.sel,y=G.clue(S,0,n,'c',i);say(`${n} vs your ${G.CN[G.col(me().t[i])]} tile: ${y?'same':'different'} dots.`);endMine()},
+  slot(i){if(!(mine()&&S.mode==='c'&&S.sel!=null))return;const n=S.sel,y=G.clue(S,0,n,'c',i);ev={ask:n,ty:'c',ans:y};say(`${n} vs your ${G.CN[G.col(me().t[i])]} tile: ${y?'same':'different'} dots.`);endMine()},
+  pad(){document.body.classList.toggle('padopen');draw()},
+  prefs(){prefsForm()},
   mark(n){if(S.over)return;const m=S.marks[n];if(!m)S.marks[n]='x';else if(m==='x')S.marks[n]='o';else delete S.marks[n];commit()},
   erase(_,b){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to erase';return}S.marks={};commit()},
   pass(){if(mine()&&S.ph==='idle')endMine()},
@@ -362,14 +456,46 @@ document.addEventListener('submit',e=>{
       if(i&&v<=g[i-1]){$('#gErr').textContent='The numbers must rise from 1st to 5th.';return}
     }
     const ok=g.every((v,i)=>v===P.t[i]);
-    S.over={w:ok?0:-1};say(`You call ${g.join(', ')}: ${ok?'correct!':'wrong.'}`);
-    $('#ov').hidden=true;busy=false;commit();resultCard();
+    S.over={w:ok?0:-1};say(`You call ${g.join(', ')}: ${ok?'correct!':'wrong.'}`);record();
+    $('#ov').hidden=true;busy=false;commit();ended();
   }
+  if(f.id==='fPrefs')closeOv();
 });
+document.addEventListener('change',e=>{
+  const i=e.target;
+  if(i.form?.id!=='fPrefs')return;
+  prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);T3?.setPrefs(prefs);draw();
+});
+
+// taps on the 3D table: a heap piece flips that very piece, a face-up one is picked, one of yours answers "same dots as…"
+function tap3d(n){
+  if(busy||!S||S.over)return;
+  const i=S.sup.indexOf(n);
+  if(i>=0){if(mine()&&S.ph==='reveal'){S.sup.splice(i,1);S.sup.unshift(n);act.flip(G.col(n))}return}
+  if(S.pool.includes(n))return act.pick(n);
+  const j=me().t.indexOf(n);
+  if(j>=0)act.slot(j);
+}
+// switch to the 3D layout before the first paint when WebGL works; back to the flat table if loading fails
+async function mount3d(){
+  if(mount3d.on)return;
+  mount3d.on=true;
+  const gl=document.createElement('canvas').getContext('webgl2');
+  if(!gl)return;
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  document.body.classList.add('td');
+  try{
+    const m=await import('./table3d.js');
+    T3=await m.mountTable($('#stage'),G,{sound:snd,tap:tap3d,skip:()=>{if(!busy&&S&&!S.over&&S.turn)runBots(200)}});
+    T3.setPrefs(prefs);
+    if(S)draw();
+  }catch(e){T3=null;document.body.classList.remove('td');console.warn('3D table unavailable, using the flat one.',e)}
+}
 
 function start(d){
   S=(d&&d.S)||load();
   if(!S||!S.pl){S=G.newGame(2,'normal');say('New deal. You go first.');save()}
+  mount3d();
   draw();
   if(S.over)resultCard();else runBots();
 }

@@ -1,0 +1,4 @@
+Sounds for Unseen. All free for any use, games included, with no credit required.
+- strike.mp3: made with Earshot 1.0.0 ("pencil/write"), trimmed. Earshot output is free for any use; its source recordings are CC0.
+- pick, flip, land, slide, ask, yes, no, win, lose: Earshot 1.0.0 renders from the Personal Brand audio library
+  (kit/tick-crisp_1, custom/card_pop, kit/land-light_1, film/slide, kit/pop_1, custom/check_tick, custom/wrong_soft, ui/success, ui/error).

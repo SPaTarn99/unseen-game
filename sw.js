@@ -1,10 +1,16 @@
 // Offline support: try the network first so updates arrive, fall back to the cached copy.
-const CACHE = 'unseen-v1';
+const CACHE = 'unseen-v2';
+const FILES = ['./', './index.html', './table3d.js', './manifest.webmanifest', './icon-180.png',
+  './vendor/three/three.module.min.js', './vendor/three/three.core.js', './vendor/three/RoundedBoxGeometry.js', './vendor/three/RoomEnvironment.js',
+  ...['lady_beetle', 'hatching_chick', 'frog', 'spouting_whale', 'unicorn'].map(n => `./stickers/${n}.png`),
+  ...['pick', 'flip', 'land', 'slide', 'ask', 'yes', 'no', 'win', 'lose', 'strike'].map(n => `./sounds/${n}.mp3`)];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-180.png'])));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();
 });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
