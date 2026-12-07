@@ -296,7 +296,7 @@ let NET=null;
 const myId=lsGet('unseen-id')||(()=>{const v=Math.random().toString(36).slice(2,12);lsSet('unseen-id',v);return v})();
 const clean=t=>String(t??'').replace(/[<>&"'`\s]+/g,' ').trim().slice(0,12)||'Player';
 const myName=()=>clean(lsGet('unseen-name')||'Player');
-const save=()=>NET?lsSet('unseen-room',{code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
+const save=()=>NET?lsSet('unseen-room',{code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
 const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,simple:false,piles:true,...lsGet('unseen-prefs')};
 // dock: the pad sits under the table instead of behind the Pad button
 // simple: the flat table (piles with counts, face-up row, your rack, the pad) instead of the 3D one; the 3D table waits in T3off
@@ -334,7 +334,7 @@ function say(t){S.log.push(t);if(S.log.length>80)S.log.shift()}
 function resultText(){
   const w=S.over.w,t=me().t.join(' · ');
   if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`Solved in ${S.mt} turns. Your five: ${t}.`;
-  if(w<0)return NET?`Everyone called wrong. Your five were ${t}.`:`Wrong call, so you are out. Your five were ${t}.`;
+  if(w<0)return NET?`No one called it right. Your five were ${t}.`:`Wrong call, so you are out. Your five were ${t}.`;
   return `${S.pl[w].name} called their five first. Yours were ${t}.`;
 }
 
@@ -425,7 +425,8 @@ function afterTurn(){
 // a rival waits for the last move to land; a tap on the table hurries it (ms)
 function runBots(ms){
   clearTimeout(tm);
-  if(!S||S.over||S.turn===0||busy||S.pl[S.turn].human)return;
+  // in a room only the host's phone moves the computer players, and a card open on it doesn't hold them up
+  if(!S||S.over||S.turn===0||busy&&!NET||S.pl[S.turn].human||NET&&(!NET.host||!NET.seats))return;
   tm=setTimeout(()=>{const d=G.botTurn(S,S.turn,G.LV[S.level].smart);botSay(d);G.next(S);afterTurn()},ms??Math.max(prefs.fast?600:1100,(T3?T3.pending():0)+350));
 }
 // moves by player p, run where the game lives: on this phone when solo or hosting; a friend's phone sends them here (play)
@@ -451,7 +452,8 @@ function passBy(p){if(!S.over&&S.turn===p&&S.ph==='idle')endTurn(p)}
 // out of the game: a wrong call in a room, or leaving it; the others play on
 function outBy(p,why){
   const P=S.pl[p];P.out=true;say(why);
-  if(S.pl.every(q=>q.out))S.over={w:-1};else if(S.turn===p)G.next(S);
+  // with no person left in, the computer players don't play on alone
+  if(S.pl.every(q=>q.out||!q.human))S.over={w:-1};else if(S.turn===p)G.next(S);
 }
 function callBy(p,g){
   const P=S.pl[p];
@@ -472,13 +474,13 @@ function run(p,m){
 }
 function play(m){if(NET&&!NET.host)NET.R.send({...m,t:'act',f:myId});else run(0,m)}
 
-function ov(h){const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;busy=true;clearTimeout(tm);o.querySelector('input:checked,input,button')?.focus()}
+function ov(h){const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;busy=true;if(!NET)clearTimeout(tm);o.querySelector('input:checked,input,button')?.focus()}
 function closeOv(){$('#ov').hidden=true;busy=false;runBots()}
 function newForm(){
   if(NET&&!NET.seats)return lobbyCard();
   if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
   const nb=S?S.pl.length-1:2,lv=S?S.level:'normal';
-  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
+  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code. The host can fill empty seats with computer players.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
 }
 
 // ---- online rooms: the host's phone runs the game; friends' phones send their moves and show what the host sends back
@@ -488,19 +490,22 @@ function joinForm(code){
   ov(`<h2>Join a room</h2><form id="fJoin"><label class="nm">Room code<input class="code" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}"></label><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label><p class="err" id="jErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Join</button></div></form>`);
 }
 function lobbyCard(){
-  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label><div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
+  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label>${NET.host?`<fieldset><legend>Computer players</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="nb" value="${v}" ${v===NET.bots?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="lv" value="${v}" ${v===NET.level?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset>`:''}<div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
   lobbyList();
 }
 // refresh the open room card in place, so typing a name isn't interrupted
 function lobbyList(){
   if(!NET||!$('#who'))return;
-  $('#who').innerHTML=NET.players.map(p=>`<li>${esc(p.name)}${p.id===myId?' (you)':''}</li>`).join('');
-  $('#nst').textContent=NET.st==='online'?(NET.host?`${NET.players.length} of 4 players`:''):'Connecting…';
-  if($('#dealB'))$('#dealB').disabled=NET.players.length<2||NET.st!=='online';
+  const hum=NET.players.length,nb=Math.min(NET.bots,4-hum);
+  $('#who').innerHTML=NET.players.map(p=>`<li>${esc(p.name)}${p.id===myId?' (you)':''}</li>`).join('')+`<li>Computer (${G.LV[NET.level].name.toLowerCase()})</li>`.repeat(nb);
+  $('#nst').textContent=NET.st==='online'?(NET.host?`${hum+nb} of 4 players`:''):'Connecting…';
+  // computer players only take the seats friends haven't
+  document.querySelectorAll('#fRoom input[name=nb]').forEach(i=>{i.disabled=+i.value>4-hum});
+  if($('#dealB'))$('#dealB').disabled=hum+nb<2||NET.st!=='online';
 }
 async function enter(code,host,R){
   leave();
-  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,st:'connecting',sent:''};
+  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,bots:R?.bots||0,level:G.LV[R?.level]?R.level:'normal',st:'connecting',sent:''};
   if(R)S=R.S;
   save();
   if(!NET.seats)lobbyCard();else draw();
@@ -527,11 +532,11 @@ function leave(){
 }
 // after (re)connecting: the host sends what it has, a friend asks for it; a friend who hears nothing tries the next relay
 function hello(){
-  if(NET.host)return NET.seats?share(true):sendLobby();
+  if(NET.host){runBots();return NET.seats?share(true):sendLobby()}
   NET.heard=false;NET.R.send({t:'join',f:myId,name:myName()});
   clearTimeout(NET.wt);NET.wt=setTimeout(()=>{if(NET&&!NET.host&&!NET.heard)NET.R.next()},6000);
 }
-const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players});
+const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players,bots:NET.bots,level:NET.level});
 // the host sends the table after every change (log trimmed, its own pad and choices left out)
 function share(force){
   if(!NET?.host||!NET.seats||!NET.R)return;
@@ -539,10 +544,14 @@ function share(force){
   if(force||s!==NET.sent){NET.sent=s;NET.R.send(m)}
 }
 function deal(){
-  if(!NET?.host||NET.players.length<2)return;
-  S=G.newGame(NET.players.length-1,'normal');
+  if(!NET?.host)return;
+  const hum=NET.players.length,nb=Math.min(NET.bots,4-hum);
+  if(hum+nb<2)return;
+  // friends take the first seats, computer players the rest
+  S=G.newGame(hum+nb-1,NET.level);
+  const bn=['Nok','Tam','Ploy','Mai'].filter(n=>!NET.players.some(p=>p.name===n));
   // names must differ, since the log goes by name
-  S.pl.forEach((p,i)=>{const b=NET.players[i].name;let n=b,k=2;while(S.pl.slice(0,i).some(q=>q.name===n))n=b.slice(0,9)+' '+k++;p.name=n;p.human=true});
+  S.pl.forEach((p,i)=>{if(i>=hum){p.name=bn[i-hum];return}const b=NET.players[i].name;let n=b,k=2;while(S.pl.slice(0,i).some(q=>q.name===n))n=b.slice(0,9)+' '+k++;p.name=n;p.human=true});
   NET.seats=Object.fromEntries(NET.players.map((p,i)=>[p.id,i]));
   say(`New deal. ${S.pl[0].name} goes first.`);
   $('#ov').hidden=true;busy=false;commit();
@@ -565,7 +574,7 @@ function onNet(m){
     return;
   }
   if(m.t==='lobby'||m.t==='state'||m.t==='full')NET.heard=true;
-  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));lobbyList()}
+  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));NET.bots=Math.min(3,Math.max(0,m.bots|0));NET.level=G.LV[m.level]?m.level:'normal';lobbyList()}
   if(m.t==='state')onState(m);
   if(m.t==='full'){leave();ov(`<h2>Can't join</h2><p>That room is full, or its game has already started.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
   if(m.t==='bye'){leave();ov(`<h2>Room closed</h2><p>The host closed the room.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
@@ -658,6 +667,7 @@ const setName=v=>lsSet('unseen-name',clean(v));
 document.addEventListener('change',e=>{
   const i=e.target;
   // a new name in the room card goes to the others straight away
+  if(i.form?.id==='fRoom'&&NET?.host&&(i.name==='nb'||i.name==='lv')){if(i.name==='nb')NET.bots=+i.value;else NET.level=i.value;save();sendLobby();lobbyList()}
   if(i.form?.id==='fRoom'&&i.name==='pname'&&NET){setName(i.value);if(NET.host){NET.players[0].name=myName();sendLobby()}else hello()}
   if(i.form?.id!=='fPrefs')return;
   prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();if(!prefs.simple&&!T3)mount3d();draw();

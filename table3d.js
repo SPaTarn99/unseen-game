@@ -219,10 +219,10 @@ export async function mountTable(box, G, on) {
       P.cmp.forEach(([n, i, y]) => put(n, (i - 2) * 1.72, own ? 1.75 : 1.4, y ? 'yes' : 'no'));
       P.sort.forEach(([n, j]) => put(n, (j - 2.5) * 1.72, own ? 3.1 : 1.4));
     });
-    // face-up row of 5, short enough to clear the side rivals' answers; a 6th (just flipped) waits in a row nearer you
+    // the face-up pieces stay in one line as wide as five: a 6th (just flipped) makes them all a little smaller
     S.pool.forEach((n, k) => {
-      const row = Math.floor(k / 5), inRow = Math.min(5, S.pool.length - row * 5), sel = n === ui.sel;
-      const ps = lying((k % 5 - (inRow - 1) / 2) * 1.65, sel ? 0.8 : PD / 2, 2.65 + row * 1.75, 0, true);
+      const m = S.pool.length, s = Math.min(1, 5 / m), sel = n === ui.sel;
+      const ps = lying((k - (m - 1) / 2) * 1.65 * s, sel ? 0.8 : PD / 2 * s, 2.65, 0, true, s);
       if (sel) ps.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.18));
       out.set(n, {...ps, zone: 'pool'});
     });
