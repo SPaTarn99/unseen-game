@@ -153,7 +153,7 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
     <li>The numbers run from 1 to 60. Each number has a fixed colour (Red 1, 6, 11 …, Gold 2, 7, 12 …, Green 3, 8 …, Blue 4, 9 …, Violet 5, 10 …) and 1, 2 or 3 dots. Your pad shows all of them.</li>
     <li>On your turn, flip one face-down tile from a pile of your choice. Then pick any face-up tile and ask one question about it. <b>Where does it sort?</b> puts it in the gap of your rack where it fits. <b>Same dots as…</b> compares its dots with one of your hidden tiles: yes or no.</li>
     <li>Use what you learn to cross numbers out on your pad. Circle the ones you think are yours.</li>
-    <li>Press <b>I know my five</b> at any time. You get one chance: all five right wins, one mistake and you are out. The computer rivals call as soon as they are sure, sooner on Hard.</li>
+    <li>Press <b>I know my five</b> at any time. You get one chance: all five right wins, one mistake and you are out. The computer rivals call once they are sure: the harder the level, the sooner.</li>
     <li>With no rivals it is a solo puzzle: find your five in as few turns as you can.</li>
   </ul>
 </details>
@@ -167,7 +167,8 @@ const G=(()=>{
   const dots=n=>1+((((n-1)/5|0)*7+col(n)*5)%12)%3;
   const ofCol=c=>Array.from({length:12},(_,k)=>5*k+c+1);
   // lag = rounds a rival waits after it is sure; perfect logic is too fast for a human (see check.mjs)
-  const LV={easy:{smart:false,lag:4},normal:{smart:false,lag:2},hard:{smart:true,lag:0}};
+  // with 3 rivals, first sure after ~5 rounds (random) or ~3 (smart), so calls land near 9, 7, 5 and 3 rounds
+  const LV={easy:{name:'Easy',smart:false,lag:4},normal:{name:'Normal',smart:false,lag:2},hard:{name:'Hard',smart:true,lag:2},vhard:{name:'Very hard',smart:true,lag:0}};
   const OPTS=[['s',0],['c',0],['c',1],['c',2],['c',3],['c',4]];
   function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
   function take(S,c){const i=S.sup.findIndex(n=>col(n)===c);return i<0?null:S.sup.splice(i,1)[0]}
@@ -254,7 +255,7 @@ function resultText(){
 function draw(){
   const P=me(),bots=S.pl.slice(1),N=S.pl.length,cs=P.t.map(G.col),over=!!S.over,last=S.last;
   S.last=null;
-  $('#sub').textContent=`${bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+S.level:'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
+  $('#sub').textContent=`${bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
   $('#know').disabled=over;
   $('#opp').innerHTML=bots.length?bots.map((b,i)=>`<div class="opp${S.turn===i+1&&!over?' now':''}"><b>${b.name}</b><div class="row">${b.t.map(n=>tile(n,'sm')).join('')}</div></div>`).join(''):'<p class="lbl">Solo puzzle: no rivals.</p>';
   const canFlip=mine()&&S.ph==='reveal';
@@ -315,7 +316,7 @@ function ov(h){const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" ari
 function closeOv(){$('#ov').hidden=true;busy=false;runBots()}
 function newForm(){
   const nb=S?S.pl.length-1:2,lv=S?S.level:'normal';
-  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${['easy','normal','hard'].map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${v[0].toUpperCase()+v.slice(1)}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn and call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form>`);
+  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form>`);
 }
 function guessForm(){
   if(S.over)return;
