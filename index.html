@@ -24,7 +24,7 @@
    LAYOUT phone: header, 3D table, sticky prompt, pad as a bottom sheet; wide: table left, pad right
    The flat table below the 3D one stays for screen readers and for phones without WebGL. */
 :root{color-scheme:dark;--wood:#2c1c12;--wood2:#4a3020;--bar:#1c120b;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
 html,body{margin:0}
 body{background:var(--wood) radial-gradient(130% 60% at 50% 0%,var(--wood2),var(--wood) 70%) no-repeat;color:var(--cream);font:16px/1.5 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .k0{--c:var(--k0)}.k1{--c:var(--k1)}.k2{--c:var(--k2)}.k3{--c:var(--k3)}.k4{--c:var(--k4)}
@@ -78,7 +78,7 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .pad .ghost{color:var(--ink);box-shadow:inset 0 0 0 2px #2b1d1544}
 .pad .arm{background:#b3261e;color:#fff;box-shadow:none}
 .hint{font-size:14px;margin:6px 0 10px;color:#5b4a3d}
-.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hd{text-align:center;font-size:13px;font-weight:800;line-height:1.2;color:var(--c);padding-bottom:4px;border-bottom:3px solid var(--c);margin-bottom:3px}
 .cell{position:relative;min-height:42px;padding:0;border-radius:9px;background:transparent;color:var(--c);display:grid;place-items:center;align-content:center;gap:3px;font:600 19px/1 Fredoka,system-ui,sans-serif}
 .cell i{display:flex;gap:3px}
@@ -194,7 +194,7 @@ body.td .talk span:nth-last-child(n+3){display:none}
   </div>
   <section class="pad" aria-label="Your pad">
     <div class="padh"><h2>Your pad</h2><div class="row"><button class="ghost" data-a="erase">Erase pad</button><button class="go padx" data-a="pad">Done</button></div></div>
-    <p class="hint">Grey numbers are on the table. Tap a number to cross it out, again to circle it as yours.</p>
+    <p class="hint">Grey numbers are on the table. Tap a number to cross it out, again to circle it as yours. Hold a number and slide to circle several.</p>
     <div class="grid" id="grid"></div>
   </section>
 </main>
@@ -327,7 +327,8 @@ const tile=(n,cls,a)=>a?`<button class="tl k${G.col(n)} ${cls}" ${a} aria-label=
 const chip=(n,cls='')=>`<span class="ch k${G.col(n)} ${cls}" role="img" aria-label="${lab(n)}${cls?', '+(cls==='yes'?'same':'different')+' dots':''}">${n}${pips(n)}</span>`;
 const me=()=>S.pl[0];
 const mine=()=>S.turn===0&&!S.over;
-const circled=c=>{const o=G.ofCol(c).filter(n=>S.marks[n]==='o');return o.length===1?o[0]:null};
+// your guess for a colour: the one circled number of it that isn't on the table (one circled earlier may have turned up since)
+const circled=c=>{const s=G.seen(S,0),o=G.ofCol(c).filter(n=>S.marks[n]==='o'&&!s.has(n));return o.length===1?o[0]:null};
 function say(t){S.log.push(t);if(S.log.length>80)S.log.shift()}
 
 function resultText(){
@@ -687,6 +688,30 @@ async function mount3d(){
   }catch(e){T3=null;document.body.classList.remove('td');console.warn('3D table unavailable, using the flat one.',e)}
 }
 
+// hold a pad number, then slide: every number passed gets circled, or uncircled if the first one was circled
+{
+  const grid=$('#grid');
+  let hold=0,start=null,paint=null,skip=false;
+  const apply=b=>{const n=+b.dataset.n;b.classList.remove('x','o');if(paint){S.marks[n]='o';b.classList.add('o')}else delete S.marks[n]};
+  grid.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('.cell');
+    if(!b||b.disabled||!S||S.over)return;
+    start=[e.clientX,e.clientY];
+    hold=setTimeout(()=>{paint=S.marks[+b.dataset.n]!=='o';skip=true;apply(b)},350);
+  });
+  grid.addEventListener('pointermove',e=>{
+    // moving before the hold is a scroll, not a slide
+    if(paint==null){if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>8){clearTimeout(hold);start=null}return}
+    const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#grid .cell:not([disabled])');
+    if(b)apply(b);
+  });
+  const end=()=>{clearTimeout(hold);start=null;if(paint!=null){paint=null;commit()}setTimeout(()=>{skip=false},120)};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  // while sliding, the finger must not scroll the page; the tap that ends a slide must not change the first number again
+  grid.addEventListener('touchmove',e=>{if(paint!=null)e.preventDefault()},{passive:false});
+  grid.addEventListener('click',e=>{if(skip){skip=false;e.stopPropagation()}},true);
+  grid.addEventListener('contextmenu',e=>e.preventDefault());
+}
 // new numbers are struck through when the pad comes into view, so the pencil is seen and heard
 new IntersectionObserver(es=>{const v=es[0].isIntersecting;if(v!==padInView){padInView=v;if(v&&S)draw()}},{threshold:.15}).observe($('.pad'));
 
