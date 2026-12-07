@@ -16,8 +16,10 @@ const SEAT = {
   R: {x: 5, z: -1.4, yaw: -Math.PI / 2 + 0.28, s: 0.88}
 };
 const ORDER = [[], ['F'], ['L', 'R'], ['L', 'F', 'R']];
-// the heap: an oval between the racks; its pieces are a touch smaller so 40-50 of them fit in a low mound
-const HZ = -1.65, HRX = 2.1, HRZ = 2.4, HS = 0.8;
+// the heap: an oval between the racks, sized for each number of rivals so it clears their answers;
+// its pieces are smaller so 35-50 of them stay a low mound that hides nothing behind it
+const HEAPS = [[-2, 3.6, 3.2], [-1.3, 3.6, 2.3], [-2, 2.15, 2.9], [-1.3, 2.15, 2.3]], HS = 0.62;
+let HZ = -1.3, HRX = 2.15, HRZ = 2.3;
 const VIEW = new THREE.Vector3(0, 14.5, 15.7).normalize(), VIEW_TALL = new THREE.Vector3(0, 16, 10).normalize();
 
 export async function mountTable(box, G, on) {
@@ -106,6 +108,7 @@ export async function mountTable(box, G, on) {
   let N = 0;
   function placeSeats(n) {
     N = n;
+    [HZ, HRX, HRZ] = HEAPS[n - 1];
     const names = ['you', ...ORDER[n - 1]];
     seats.forEach((o, k) => {
       o.visible = k < n;
@@ -123,7 +126,7 @@ export async function mountTable(box, G, on) {
   const inlayGeo = new THREE.PlaneGeometry(1.12, 1.32), stickerGeo = new THREE.PlaneGeometry(1.32, 1.32), smallGeo = new THREE.PlaneGeometry(0.3, 0.3), markGeo = new THREE.PlaneGeometry(0.62, 0.62);
   const decal = extra => ({transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, ...extra});
   const stickerMat = ICON.map(name => {
-    const t = loader.load(`stickers/${name}.png`, kick);
+    const t = loader.load(new URL(`stickers/${name}.png`, import.meta.url).href, kick); // relative to this file, so any page can mount the table
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return new THREE.MeshStandardMaterial(decal({map: t, alphaTest: 0.05, roughness: 0.6, envMapIntensity: 0.4}));
   });
@@ -201,20 +204,21 @@ export async function mountTable(box, G, on) {
       // when you are to pick one of yours, your pieces rise a little out of the rack
       const lift = own && ui.aim ? 0.4 : 0;
       P.t.forEach((n, i) => out.set(n, {...inSeat(k, (i - 2) * 1.72, 0.45 + PH / 2 + lift, 0, e), zone: 'rack'}));
-      // answers lie in front of the rack: sorts in their gap, compares under their piece; repeats stack up
-      const yaw = seats[k].rotation.y, sc = seats[k].scale.x * 0.72, spot = {};
-      const put = (n, x, mark) => {
-        const h = spot[x] = (spot[x] || 0) + 1, w = new THREE.Vector3(x, 0, own ? 1.75 : 1.4);
+      // answers lie in front of the rack: compares under their piece, sorts in their gap; repeats stack up.
+      // Yours get two rows; a rival's share one row, small enough that neighbours never touch (check-layout.mjs).
+      const yaw = seats[k].rotation.y, sc = seats[k].scale.x * (own ? 0.72 : 0.5), spot = {};
+      const put = (n, x, z, mark) => {
+        const h = spot[x + ',' + z] = (spot[x + ',' + z] || 0) + 1, w = new THREE.Vector3(x, 0, z);
         seats[k].localToWorld(w);
         out.set(n, {...lying(w.x, (h - 0.5) * PD * sc, w.z, yaw, true, sc), zone: 'clue', mark});
       };
-      P.sort.forEach(([n, j]) => put(n, (j - 2.5) * 1.72));
-      P.cmp.forEach(([n, i, y]) => put(n, (i - 2) * 1.72, y ? 'yes' : 'no'));
+      P.cmp.forEach(([n, i, y]) => put(n, (i - 2) * 1.72, own ? 1.75 : 1.4, y ? 'yes' : 'no'));
+      P.sort.forEach(([n, j]) => put(n, (j - 2.5) * 1.72, own ? 3.1 : 1.4));
     });
-    // face-up row: 5 at ease, a 6th (just flipped) squeezes in; any more start a row nearer you
+    // face-up row of 5, short enough to clear the side rivals' answers; a 6th (just flipped) waits in a row nearer you
     S.pool.forEach((n, k) => {
-      const row = Math.floor(k / 6), inRow = Math.min(6, S.pool.length - row * 6), sel = n === ui.sel;
-      const ps = lying((k % 6 - (inRow - 1) / 2) * Math.min(1.85, 9.6 / inRow), sel ? 0.8 : PD / 2, 2.4 + row * 1.85, 0, true);
+      const row = Math.floor(k / 5), inRow = Math.min(5, S.pool.length - row * 5), sel = n === ui.sel;
+      const ps = lying((k % 5 - (inRow - 1) / 2) * 1.65, sel ? 0.8 : PD / 2, 2.65 + row * 1.75, 0, true);
       if (sel) ps.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.18));
       out.set(n, {...ps, zone: 'pool'});
     });
@@ -229,7 +233,7 @@ export async function mountTable(box, G, on) {
   }
 
   // pour the heap once per game, bottom piece first: each piece tries a few spots and takes the lowest,
-  // a little nearer the middle, so the heap is a low mound. Later pieces in S.sup lie lower, so the logic's
+  // a little nearer the front middle, so the heap is a low mound. Later pieces in S.sup lie lower, so the logic's
   // "first of a colour" is near the top.
   let heap = new Map();
   function pour(sup) {
@@ -242,7 +246,7 @@ export async function mountTable(box, G, on) {
         const a = r() * 6.283, d = Math.sqrt(r());
         const h = {n: sup[k], x: d * HRX * Math.cos(a), z: HZ + d * HRZ * Math.sin(a), yaw: (r() - 0.5) * 0.8 + (r() < 0.5 ? Math.PI : 0)};
         h.y = restY(h, done);
-        h.score = h.y + 0.45 * d;
+        h.score = h.y + 0.35 * Math.hypot(h.x / HRX, (h.z - HZ - 1) / HRZ); // peak toward the front, so the back stays low
         if (!best || h.score < best.score) best = h;
       }
       best.ord = done.length;
@@ -304,8 +308,8 @@ export async function mountTable(box, G, on) {
     camera.fov = W / H < 1 ? 42 : 32;
     camera.updateProjectionMatrix();
     const pts = [];
-    for (let k = 0; k < N; k++) for (const x of [-4.6, 4.6]) for (const [y, z] of [[0, -0.8], [0, 0.8], [2.4, 0], [0, k ? 1.9 : 2.3]]) pts.push(seats[k].localToWorld(new THREE.Vector3(x, y, z)));
-    for (const [x, z] of [[-HRX, HZ], [HRX, HZ], [0, HZ - HRZ], [-4.7, 2.4], [4.7, 2.4]]) pts.push(new THREE.Vector3(x, 0, z));
+    for (let k = 0; k < N; k++) for (const x of [-4.6, 4.6]) for (const [y, z] of [[0, -0.8], [0, 0.8], [2.4, 0], [0, k ? 1.9 : 3.75]]) pts.push(seats[k].localToWorld(new THREE.Vector3(x, y, z)));
+    for (const [x, z] of [[-HRX, HZ], [HRX, HZ], [0, HZ - HRZ], [-4.1, 2.65], [4.1, 2.65]]) pts.push(new THREE.Vector3(x, 0, z));
     const lo = new THREE.Vector3(Infinity, 0, Infinity), hi = new THREE.Vector3(-Infinity, 0, -Infinity);
     pts.forEach(p => { lo.min(p); hi.max(p); });
     look.set((lo.x + hi.x) / 2, 0, (lo.z + hi.z) / 2);
@@ -365,8 +369,8 @@ export async function mountTable(box, G, on) {
     update(S, ev, ui) {
       const sd = S.pl.map(p => p.t.join()).join('|').split('').reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
       const fresh = sd !== seed;
-      if (fresh) { seed = sd; tws.clear(); labs.innerHTML = ''; box.querySelectorAll('.t3say').forEach(b => b.remove()); pour(S.sup); }
       if (S.pl.length !== N) placeSeats(S.pl.length);
+      if (fresh) { seed = sd; tws.clear(); labs.innerHTML = ''; box.querySelectorAll('.t3say').forEach(b => b.remove()); pour(S.sup); }
       S0 = S; ui0 = ui;
       const L = layout(S, ui), lag = ev && ev.flip != null && ev.ask != null ? 820 : ev && ev.ask != null ? 350 : 0;
       for (const [n, ps] of L) {
@@ -390,6 +394,9 @@ export async function mountTable(box, G, on) {
     },
     say,
     skip,
+    // for proto3d/icon.html: render with a hand-set camera and return the picture
+    camera,
+    snap() { renderer.render(scene, camera); return cv.toDataURL('image/png'); },
     // ms until the moves now under way have landed
     pending() { const now = performance.now(); let m = 0; for (const t of tws.values()) m = Math.max(m, t.t0 + t.dur - now); return m; }
   };
