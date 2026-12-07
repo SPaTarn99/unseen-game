@@ -297,9 +297,16 @@ const myId=lsGet('unseen-id')||(()=>{const v=Math.random().toString(36).slice(2,
 const clean=t=>String(t??'').replace(/[<>&"'`\s]+/g,' ').trim().slice(0,12)||'Player';
 const myName=()=>clean(lsGet('unseen-name')||'Player');
 const save=()=>NET?lsSet('unseen-room',{code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
-const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,...lsGet('unseen-prefs')};
+const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,simple:false,piles:true,...lsGet('unseen-prefs')};
 // dock: the pad sits under the table instead of behind the Pad button
-const applyPrefs=()=>{document.body.classList.toggle('dock',prefs.dock);T3?.setPrefs(prefs)};
+// simple: the flat table (piles with counts, face-up row, your rack, the pad) instead of the 3D one; the 3D table waits in T3off
+let T3off=null;
+const applyPrefs=()=>{
+  document.body.classList.toggle('dock',prefs.dock);
+  if(prefs.simple){if(T3){T3off=T3;T3=null}document.body.classList.remove('td','padopen')}
+  else if(T3off){T3=T3off;T3off=null;document.body.classList.add('td')}
+  T3?.setPrefs(prefs);
+};
 applyPrefs();
 const stats=()=>({played:0,won:0,best:null,...lsGet('unseen-stats')});
 
@@ -589,7 +596,7 @@ function guessForm(){
 }
 function prefsForm(){
   const st=stats(),o=(k,t,s)=>`<label class="opt"><input type="checkbox" name="${k}" ${prefs[k]?'checked':''}><span>${t}<small>${s}</small></span></label>`;
-  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
+  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('simple','Simple view','A flat table with your pad, no 3D: everything at a glance.')}${o('piles','Colour piles','Face-down pieces in five piles by colour, easy to tap. Off: one mixed heap.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
 }
 function resultCard(){
   ov(`<h2>${S.over.w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p><div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
@@ -652,13 +659,14 @@ document.addEventListener('change',e=>{
   // a new name in the room card goes to the others straight away
   if(i.form?.id==='fRoom'&&i.name==='pname'&&NET){setName(i.value);if(NET.host){NET.players[0].name=myName();sendLobby()}else hello()}
   if(i.form?.id!=='fPrefs')return;
-  prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();draw();
+  prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();if(!prefs.simple&&!T3)mount3d();draw();
 });
 
 // taps on the 3D table: a heap piece flips that very piece, a face-up one is picked, one of yours answers "same dots as…"
 function tap3d(n){
   if(busy||!S||S.over)return;
-  if(S.sup.includes(n)){if(mine()&&S.ph==='reveal')play({a:'flip',n});return}
+  // in colour piles a tap takes that colour's top piece, as on a real pile
+  if(S.sup.includes(n)){if(mine()&&S.ph==='reveal')play(prefs.piles?{a:'flip',c:G.col(n)}:{a:'flip',n});return}
   if(S.pool.includes(n))return act.pick(n);
   const j=me().t.indexOf(n);
   if(j>=0)act.slot(j);
@@ -674,7 +682,7 @@ async function mount3d(){
   try{
     const m=await import('./table3d.js');
     T3=await m.mountTable($('#stage'),G,{sound:snd,tap:tap3d,skip:()=>{if(!busy&&S&&!S.over&&S.turn)runBots(200)}});
-    T3.setPrefs(prefs);
+    applyPrefs();
     if(S)draw();
   }catch(e){T3=null;document.body.classList.remove('td');console.warn('3D table unavailable, using the flat one.',e)}
 }
@@ -685,7 +693,7 @@ new IntersectionObserver(es=>{const v=es[0].isIntersecting;if(v!==padInView){pad
 function start(d){
   S=(d&&d.S)||load();
   if(!S||!S.pl){S=G.newGame(2,'normal');say('New deal. You go first.');save()}
-  mount3d();
+  if(!prefs.simple)mount3d();
   draw();
   // a join link (?room=CODE), or a room this phone was in until the page reloaded (iOS reloads pages left in the background)
   const q=new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5),R=lsGet('unseen-room');

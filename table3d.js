@@ -11,15 +11,19 @@ const INK = ['#c22f27', '#9a6200', '#177a45', '#1a57b3', '#6c3fcc'];
 const ICON = ['lady_beetle', 'hatching_chick', 'frog', 'spouting_whale', 'unicorn'];
 const SEAT = {
   you: {x: 0, z: 6.1, yaw: 0, s: 1},
-  L: {x: -5, z: -1.4, yaw: Math.PI / 2 - 0.28, s: 0.88},
-  F: {x: 0, z: -7, yaw: 0, s: 0.88},
-  R: {x: 5, z: -1.4, yaw: -Math.PI / 2 + 0.28, s: 0.88}
+  // rivals' racks are smaller than yours, so a phone screen has room for the face-down pieces
+  L: {x: -5, z: -1.4, yaw: Math.PI / 2 - 0.28, s: 0.75},
+  F: {x: 0, z: -7, yaw: 0, s: 0.75},
+  R: {x: 5, z: -1.4, yaw: -Math.PI / 2 + 0.28, s: 0.75}
 };
 const ORDER = [[], ['F'], ['L', 'R'], ['L', 'F', 'R']];
 // the heap: an oval between the racks, sized for each number of rivals so it clears their answers;
 // its pieces are smaller so 35-50 of them stay a low mound that hides nothing behind it
-const HEAPS = [[-2, 3.6, 3.2], [-1.3, 3.6, 2.3], [-2, 2.15, 2.9], [-1.3, 2.15, 2.3]], HS = 0.62;
-let HZ = -1.3, HRX = 2.15, HRZ = 2.3;
+const HEAPS = [[-2, 3.6, 3.2], [-1.3, 3.6, 2.3], [-2, 2.6, 2.9], [-1.3, 2.6, 2.3]], HS = 0.62;
+let HZ = -1.3, HRX = 2.6, HRZ = 2.3;
+// or five colour piles side by side: a column per colour, three rows deep, layered on top (values from check-layout.mjs)
+const PILE_X = 1.4, PILE_DZ = 1.22, PILE_Z = [-1.4, -2, -0.15, -0.15];
+let PZ = -0.15;
 const VIEW = new THREE.Vector3(0, 14.5, 15.7).normalize(), VIEW_TALL = new THREE.Vector3(0, 16, 10).normalize();
 
 export async function mountTable(box, G, on) {
@@ -108,7 +112,7 @@ export async function mountTable(box, G, on) {
   let N = 0;
   function placeSeats(n) {
     N = n;
-    [HZ, HRX, HRZ] = HEAPS[n - 1];
+    [HZ, HRX, HRZ] = HEAPS[n - 1]; PZ = PILE_Z[n - 1];
     const names = ['you', ...ORDER[n - 1]];
     seats.forEach((o, k) => {
       o.visible = k < n;
@@ -235,20 +239,26 @@ export async function mountTable(box, G, on) {
   // pour the heap once per game, bottom piece first: each piece tries a few spots and takes the lowest,
   // a little nearer the front middle, so the heap is a low mound. Later pieces in S.sup lie lower, so the logic's
   // "first of a colour" is near the top.
-  let heap = new Map();
+  let heap = new Map(), piles = true;
   function pour(sup) {
     heap = new Map();
-    const done = [];
+    const done = [], count = [0, 0, 0, 0, 0];
     for (let k = sup.length - 1; k >= 0; k--) {
       const r = rng(sup[k]);
       let best = null;
-      for (let c = 0; c < 14; c++) {
+      if (piles) {
+        // colour piles fill row by row, then the next layer settles on top; a colour's first piece in S.sup ends up on top
+        const c = G.col(sup[k]), i = count[c]++;
+        best = {n: sup[k], x: (c - 2) * PILE_X + (r() - 0.5) * 0.12, z: PZ + (i % 3 - 1) * PILE_DZ + (r() - 0.5) * 0.04, yaw: (r() - 0.5) * 0.1 + (r() < 0.5 ? Math.PI : 0)};
+      }
+      for (let c = 0; c < 14 && !piles; c++) {
         const a = r() * 6.283, d = Math.sqrt(r());
         const h = {n: sup[k], x: d * HRX * Math.cos(a), z: HZ + d * HRZ * Math.sin(a), yaw: (r() - 0.5) * 0.8 + (r() < 0.5 ? Math.PI : 0)};
         h.y = restY(h, done);
         h.score = h.y + 0.35 * Math.hypot(h.x / HRX, (h.z - HZ - 1) / HRZ); // peak toward the front, so the back stays low
         if (!best || h.score < best.score) best = h;
       }
+      best.y = restY(best, done);
       best.ord = done.length;
       done.push(best);
       heap.set(best.n, best);
@@ -390,6 +400,8 @@ export async function mountTable(box, G, on) {
       speed = p.fast ? 0.6 : 1;
       cb = !!p.cb;
       for (const pc of pieces.values()) pc.shape.visible = cb;
+      // switching between colour piles and one mixed heap: pour again and let the pieces move over
+      if ((p.piles !== false) !== piles) { piles = p.piles !== false; if (S0) { pour(S0.sup); this.update(S0, null, ui0); } }
       kick();
     },
     say,
