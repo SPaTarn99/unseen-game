@@ -1,6 +1,6 @@
 // Offline support: try the network first so updates arrive, fall back to the cached copy.
-const CACHE = 'unseen-v3';
-const FILES = ['./', './index.html', './table3d.js', './manifest.webmanifest', './icon-180.png',
+const CACHE = 'unseen-v4';
+const FILES = ['./', './index.html', './table3d.js', './net.js', './manifest.webmanifest', './icon-180.png',
   './vendor/three/three.module.min.js', './vendor/three/three.core.js', './vendor/three/RoundedBoxGeometry.js', './vendor/three/RoomEnvironment.js',
   ...['lady_beetle', 'hatching_chick', 'frog', 'spouting_whale', 'unicorn'].map(n => `./stickers/${n}.png`),
   ...['pick', 'flip', 'land', 'slide', 'ask', 'yes', 'no', 'win', 'lose', 'strike'].map(n => `./sounds/${n}.mp3`)];

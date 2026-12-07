@@ -116,6 +116,15 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
 .gl small{font-size:13px;color:var(--c);font-weight:800}
 .gl input{font:600 20px Fredoka,system-ui,sans-serif;width:100%;min-height:44px;border-radius:10px;border:2px solid #2b1d1566;padding:0 10px;background:#fff;color:var(--ink)}
 .gl input:focus{outline:3px solid var(--k3);outline-offset:1px}
+/* online rooms */
+.nm{display:grid;gap:4px;font-weight:800;margin:0 0 12px}
+.nm input{font:700 18px Nunito,system-ui,sans-serif;min-height:44px;border-radius:10px;border:2px solid #2b1d1566;padding:0 12px;background:#fff;color:var(--ink)}
+.nm input.code{font:600 24px Fredoka,system-ui,sans-serif;letter-spacing:.25em;text-transform:uppercase}
+.nm input:focus{outline:3px solid var(--k3);outline-offset:1px}
+.who{margin:0 0 12px;padding-left:1.6em;font-weight:800}
+.card .lbl{color:#5b4a3d}
+.card .go:disabled{opacity:.45}
+.big{font:600 40px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.2em;margin:0 0 8px}
 .err{color:#b3261e;font-weight:800;min-height:1.5em}
 .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
@@ -240,7 +249,8 @@ const G=(()=>{
     if(type==='s'){const j=P.t.filter(x=>x<n).length;P.sort.push([n,j]);return j}
     const y=dots(P.t[i])===dots(n);P.cmp.push([n,i,y]);return y;
   }
-  function next(S){S.no++;S.turn=(S.turn+1)%S.pl.length;S.ph=S.sup.length?'reveal':S.pool.length?'clue':'idle';S.sel=null;S.mode=null}
+  // the turn passes on, past anyone who is out after a wrong call
+  function next(S){S.no++;const N=S.pl.length;for(let k=0;k<N;k++){S.turn=(S.turn+1)%N;if(!S.pl[S.turn].out)break}S.ph=S.sup.length?'reveal':S.pool.length?'clue':'idle';S.sel=null;S.mode=null}
   function botTurn(S,p,smart,r=Math.random){
     const d={p};
     if(S.ph==='reveal'){const cs=[...new Set(S.sup.map(col))];d.flip=reveal(S,cs[r()*cs.length|0])}
@@ -264,6 +274,7 @@ const G=(()=>{
     const L=LV[S.level].lag*S.pl.length;
     for(let p=1;p<S.pl.length;p++){
       const P=S.pl[p];
+      if(P.human||P.out)continue;
       if(solve(S,p,2).length===1){if(P.sv==null)P.sv=S.no;if(S.no-P.sv>=L)return p}
     }
     return -1;
@@ -280,7 +291,12 @@ const KEY='unseen-v1',ORD=['1st','2nd','3rd','4th','5th'],SH=['●','▲','■',
 let S=null,tm=0,busy=false,T3=null,ev=null,padSeen=new Set(),padFor='',padInView=false;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const save=()=>lsSet(KEY,S),load=()=>lsGet(KEY);
+// NET: the online room while in one ({code, host, players, seats, R: the relay, st: its status}); a room game is kept apart from the solo one
+let NET=null;
+const myId=lsGet('unseen-id')||(()=>{const v=Math.random().toString(36).slice(2,12);lsSet('unseen-id',v);return v})();
+const clean=t=>String(t??'').replace(/[<>&"'`\s]+/g,' ').trim().slice(0,12)||'Player';
+const myName=()=>clean(lsGet('unseen-name')||'Player');
+const save=()=>NET?lsSet('unseen-room',{code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
 const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,...lsGet('unseen-prefs')};
 // dock: the pad sits under the table instead of behind the Pad button
 const applyPrefs=()=>{document.body.classList.toggle('dock',prefs.dock);T3?.setPrefs(prefs)};
@@ -310,23 +326,25 @@ function say(t){S.log.push(t);if(S.log.length>80)S.log.shift()}
 function resultText(){
   const w=S.over.w,t=me().t.join(' · ');
   if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`Solved in ${S.mt} turns. Your five: ${t}.`;
-  if(w<0)return `Wrong call, so you are out. Your five were ${t}.`;
+  if(w<0)return NET?`Everyone called wrong. Your five were ${t}.`:`Wrong call, so you are out. Your five were ${t}.`;
   return `${S.pl[w].name} called their five first. Yours were ${t}.`;
 }
 
 function draw(){
   const P=me(),bots=S.pl.slice(1),N=S.pl.length,cs=P.t.map(G.col),over=!!S.over,last=S.last;
   S.last=null;
-  let sub=`${bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
+  let sub=`${NET?`Room ${NET.code}${NET.st==='online'?'':' · reconnecting…'}`:bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
   if(prefs.hint&&!over){const k=G.solve(S,0,1001).length;sub+=k===1?' · only one set fits: call it!':` · ${k>1000?'1000+':k} sets still fit`}
   $('#sub').textContent=sub;
-  $('#know').disabled=over;
-  $('#opp').innerHTML=bots.length?bots.map((b,i)=>`<div class="opp${S.turn===i+1&&!over?' now':''}"><b>${b.name}</b><div class="row">${b.t.map(n=>tile(n,'sm')).join('')}</div></div>`).join(''):'<p class="lbl">Solo puzzle: no rivals.</p>';
+  $('#know').disabled=over||!!P.out;
+  $('#opp').innerHTML=bots.length?bots.map((b,i)=>`<div class="opp${S.turn===i+1&&!over?' now':''}"><b>${esc(b.name)}</b><div class="row">${b.t.map(n=>tile(n,'sm')).join('')}</div></div>`).join(''):'<p class="lbl">Solo puzzle: no rivals.</p>';
   const canFlip=mine()&&S.ph==='reveal';
   $('#piles').innerHTML=[0,1,2,3,4].map(c=>{const k=S.sup.filter(n=>G.col(n)===c).length;return `<button class="tl bk pile k${c}${k?'':' zero'}" data-a="flip" data-n="${c}" ${canFlip&&k?'':'disabled'} aria-label="Flip a ${G.CN[c]} tile, ${k} left">${k}</button>`}).join('');
   const canPick=mine()&&S.ph==='clue';
   $('#pool').innerHTML=S.pool.map(n=>tile(n,(n===S.sel?'on ':'')+(n===last?'new':''),`data-a="pick" data-n="${n}" ${canPick?'':'disabled'}`)).join('')||'<span class="lbl">None left</span>';
-  $('#talk').innerHTML=S.log.slice(-4).map(t=>`<span>${esc(t)}</span>`).join('');
+  // in a room the log names everyone; your own lines read as "you" on your phone
+  const nm=P.name,yours=t=>!NET?t:t.startsWith(nm+': ')?t.slice(nm.length+2).replace(/\btheir\b/,'your'):t.startsWith(nm+' flipped ')?'You'+t.slice(nm.length):t;
+  $('#talk').innerHTML=S.log.slice(-4).map(t=>`<span>${esc(yours(t))}</span>`).join('');
   const aim=mine()&&S.mode==='c';
   let r='';
   for(let j=0;j<6;j++){
@@ -352,6 +370,7 @@ function draw(){
   $('#grid').innerHTML=h;
   let m,b='';
   if(over){m=resultText();b='<button class="gold" data-a="new">New game</button>'}
+  else if(P.out)m='You are out. The others play on.';
   else if(!mine())m=`${S.pl[S.turn].name} is playing…`;
   else if(S.ph==='reveal')m=T3?'Your turn: tap a face-down piece to flip it.':'Your turn: flip a tile from any pile.';
   else if(S.ph==='idle'){m='No tiles left to flip or ask about.';b='<button data-a="pass">Pass</button>'}
@@ -365,12 +384,12 @@ function draw(){
     // the answer sounds once the asked piece has landed
     if(!T3&&ev.flip!=null)snd('flip');
     if(ev.ans!=null)snd(ev.ty==='c'?(ev.ans?'yes':'no'):'ask',(T3?T3.pending():0)+80);
-    if(T3&&ev.bubble)T3.say(ev.p,ev.bubble);
+    if(T3&&ev.bubble&&ev.p)T3.say(ev.p,ev.bubble);
     ev=null;
   }
 }
 
-function commit(){save();draw()}
+function commit(){save();share();draw()}
 function botSay(d){
   const P=S.pl[d.p],nm=P.name;
   ev={p:d.p,flip:d.flip};
@@ -388,7 +407,8 @@ function record(){
   snd(S.over.w===0?'win':'lose',T3?700:0);
 }
 // on the 3D table, let your rack turn round before the result card covers it
-function ended(){const g=S;setTimeout(()=>{if(S===g&&!busy)resultCard()},T3?1400:0)}
+// in a room the game ends on someone else's move, so the result replaces whatever card is open
+function ended(){setTimeout(()=>{if(S?.over&&(!busy||NET))resultCard()},T3?1400:0)}
 function afterTurn(){
   if(!S.over){const b=G.checkCalls(S);if(b>0){S.over={w:b};say(`${S.pl[b].name} calls ${S.pl[b].t.join(', ')}. Correct!`);record()}}
   commit();
@@ -397,19 +417,173 @@ function afterTurn(){
 // a rival waits for the last move to land; a tap on the table hurries it (ms)
 function runBots(ms){
   clearTimeout(tm);
-  if(!S||S.over||S.turn===0||busy)return;
+  if(!S||S.over||S.turn===0||busy||S.pl[S.turn].human)return;
   tm=setTimeout(()=>{const d=G.botTurn(S,S.turn,G.LV[S.level].smart);botSay(d);G.next(S);afterTurn()},ms??Math.max(prefs.fast?600:1100,(T3?T3.pending():0)+350));
 }
-function endMine(){S.mt++;G.next(S);afterTurn()}
+// moves by player p, run where the game lives: on this phone when solo or hosting; a friend's phone sends them here (play)
+const who=p=>!NET&&p===0?'You':S.pl[p].name;
+function endTurn(p){if(p===0)S.mt++;G.next(S);afterTurn()}
+function flipBy(p,c,n){
+  if(S.over||S.turn!==p||S.ph!=='reveal')return;
+  // a tap on the 3D heap flips that very piece
+  if(n!=null){const i=S.sup.indexOf(n);if(i<0)return;S.sup.splice(i,1);S.sup.unshift(n);c=G.col(n)}
+  const f=G.reveal(S,c);if(f==null)return;
+  S.last=f;ev={p,flip:f};S.ph='clue';say(`${who(p)} flipped ${f}.`);commit();
+}
+function askBy(p,n,ty,i){
+  if(S.over||S.turn!==p||S.ph!=='clue'||!S.pool.includes(n)||!(ty==='s'||ty==='c'&&[0,1,2,3,4].includes(i)))return;
+  const t=S.pl[p].t,a=G.clue(S,p,n,ty,i),cn=k=>G.CN[G.col(t[k])],you=who(p)==='You',yr=you?'your':'their';
+  ev={p,ask:n,ty,ans:a};
+  if(NET)ev.bubble=ty==='s'?`Where does ${n} go?`:`${n}: same dots as my ${ORD[i]}?`;
+  // colours, not numbers: the asker must not learn their own numbers from the log
+  say((you?'':who(p)+': ')+(ty==='s'?`${n} sorts ${a===0?`below all ${yr} tiles`:a===5?`above all ${yr} tiles`:`between ${yr} ${cn(a-1)} and ${cn(a)} tiles`}.`:`${n} vs ${yr} ${cn(i)} tile: ${a?'same':'different'} dots.`));
+  endTurn(p);
+}
+function passBy(p){if(!S.over&&S.turn===p&&S.ph==='idle')endTurn(p)}
+// out of the game: a wrong call in a room, or leaving it; the others play on
+function outBy(p,why){
+  const P=S.pl[p];P.out=true;say(why);
+  if(S.pl.every(q=>q.out))S.over={w:-1};else if(S.turn===p)G.next(S);
+}
+function callBy(p,g){
+  const P=S.pl[p];
+  if(S.over||P.out||!Array.isArray(g)||g.length!==5)return;
+  g=g.map(Number);
+  const ok=g.every((v,i)=>v===P.t[i]);
+  say(`${who(p)} call${who(p)==='You'?'':'s'} ${g.join(', ')}: ${ok?'correct!':'wrong.'}`);
+  if(ok)S.over={w:p};else if(NET)outBy(p,`${P.name} is out. Their five were ${P.t.join(', ')}.`);else S.over={w:-1};
+  if(S.over)record();
+  commit();
+  if(S.over)ended();
+}
+function run(p,m){
+  if(m.a==='flip')flipBy(p,m.c,m.n);
+  else if(m.a==='ask')askBy(p,m.n,m.ty,m.i);
+  else if(m.a==='pass')passBy(p);
+  else if(m.a==='call')callBy(p,m.g);
+}
+function play(m){if(NET&&!NET.host)NET.R.send({...m,t:'act',f:myId});else run(0,m)}
 
 function ov(h){const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;busy=true;clearTimeout(tm);o.querySelector('input:checked,input,button')?.focus()}
 function closeOv(){$('#ov').hidden=true;busy=false;runBots()}
 function newForm(){
+  if(NET&&!NET.seats)return lobbyCard();
+  if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
   const nb=S?S.pl.length-1:2,lv=S?S.level:'normal';
-  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form>`);
+  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
+}
+
+// ---- online rooms: the host's phone runs the game; friends' phones send their moves and show what the host sends back
+// shortcut: every phone gets the whole deal and simply doesn't show you your own pieces; fine among friends, filter each view if strangers ever play
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>'ABCDEFGHJKMNPQRSTUVWXYZ'[b%23]).join('');
+function joinForm(code){
+  ov(`<h2>Join a room</h2><form id="fJoin"><label class="nm">Room code<input class="code" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}"></label><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label><p class="err" id="jErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Join</button></div></form>`);
+}
+function lobbyCard(){
+  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label><div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
+  lobbyList();
+}
+// refresh the open room card in place, so typing a name isn't interrupted
+function lobbyList(){
+  if(!NET||!$('#who'))return;
+  $('#who').innerHTML=NET.players.map(p=>`<li>${esc(p.name)}${p.id===myId?' (you)':''}</li>`).join('');
+  $('#nst').textContent=NET.st==='online'?(NET.host?`${NET.players.length} of 4 players`:''):'Connecting…';
+  if($('#dealB'))$('#dealB').disabled=NET.players.length<2||NET.st!=='online';
+}
+async function enter(code,host,R){
+  leave();
+  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,st:'connecting',sent:''};
+  if(R)S=R.S;
+  save();
+  if(!NET.seats)lobbyCard();else draw();
+  try{
+    const m=await import('./net.js');
+    if(NET!==me)return;
+    NET.R=await m.openRoom(code,{
+      msg:x=>{if(NET===me)try{onNet(x)}catch(e){console.warn('Bad room message',e)}},
+      status:s=>{if(NET!==me)return;NET.st=s;if(s==='online')hello();lobbyList();if(NET.seats&&S)draw()}
+    });
+    if(NET!==me)NET.R.close();
+  }catch(e){if(NET===me){leave();ov(`<h2>Can't reach the room</h2><p>This page can't connect to the internet relay. Open the game from its web address in Safari and try again.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}}
+}
+function leave(){
+  if(!NET)return;
+  const R=NET.R;
+  R?.send({t:NET.host?'bye':'leave',f:myId});
+  setTimeout(()=>R?.close(),800);
+  clearTimeout(NET.wt);NET=null;
+  try{localStorage.removeItem('unseen-room')}catch(e){}
+  S=load();
+  if(!S||!S.pl){S=G.newGame(2,'normal');say('New deal. You go first.');save()}
+  draw();
+}
+// after (re)connecting: the host sends what it has, a friend asks for it; a friend who hears nothing tries the next relay
+function hello(){
+  if(NET.host)return NET.seats?share(true):sendLobby();
+  NET.heard=false;NET.R.send({t:'join',f:myId,name:myName()});
+  clearTimeout(NET.wt);NET.wt=setTimeout(()=>{if(NET&&!NET.host&&!NET.heard)NET.R.next()},6000);
+}
+const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players});
+// the host sends the table after every change (log trimmed, its own pad and choices left out)
+function share(force){
+  if(!NET?.host||!NET.seats||!NET.R)return;
+  const m={t:'state',f:myId,seats:NET.seats,S:{...S,log:S.log.slice(-4),marks:{},sel:null,mode:null},ev},s=JSON.stringify(m);
+  if(force||s!==NET.sent){NET.sent=s;NET.R.send(m)}
+}
+function deal(){
+  if(!NET?.host||NET.players.length<2)return;
+  S=G.newGame(NET.players.length-1,'normal');
+  // names must differ, since the log goes by name
+  S.pl.forEach((p,i)=>{const b=NET.players[i].name;let n=b,k=2;while(S.pl.slice(0,i).some(q=>q.name===n))n=b.slice(0,9)+' '+k++;p.name=n;p.human=true});
+  NET.seats=Object.fromEntries(NET.players.map((p,i)=>[p.id,i]));
+  say(`New deal. ${S.pl[0].name} goes first.`);
+  $('#ov').hidden=true;busy=false;commit();
+}
+function onNet(m){
+  if(!m||m.f===myId||(m.to&&m.to!==myId))return;
+  if(NET.host){
+    const seat=NET.seats&&Object.hasOwn(NET.seats,m.f)?NET.seats[m.f]:null;
+    if(m.t==='join'){
+      if(NET.seats)return seat!=null?share(true):NET.R.send({t:'full',f:myId,to:m.f});
+      const p=NET.players.find(p=>p.id===m.f);
+      if(p)p.name=clean(m.name);else if(NET.players.length<4)NET.players.push({id:m.f,name:clean(m.name)});else return NET.R.send({t:'full',f:myId,to:m.f});
+      sendLobby();lobbyList();
+    }
+    if(m.t==='act'&&seat!=null)run(seat,m);
+    if(m.t==='leave'){
+      if(!NET.seats){NET.players=NET.players.filter(p=>p.id!==m.f);sendLobby();lobbyList()}
+      else if(seat!=null&&!S.over&&!S.pl[seat].out){outBy(seat,`${S.pl[seat].name} left the room.`);commit();if(S.over)ended()}
+    }
+    return;
+  }
+  if(m.t==='lobby'||m.t==='state'||m.t==='full')NET.heard=true;
+  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));lobbyList()}
+  if(m.t==='state')onState(m);
+  if(m.t==='full'){leave();ov(`<h2>Can't join</h2><p>That room is full, or its game has already started.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
+  if(m.t==='bye'){leave();ov(`<h2>Room closed</h2><p>The host closed the room.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
+}
+// a friend's phone turns the host's table round so it sits at the near side
+function onState(m){
+  const k=m.seats?.[myId],v=m.S;
+  if(typeof k!=='number'||!Array.isArray(v?.pl)||!v.pl[k])return;
+  const n=v.pl.length,r=i=>(i-k+n)%n,prev=S;
+  v.pl=[...v.pl.slice(k),...v.pl.slice(0,k)];
+  v.pl.forEach(p=>{p.name=clean(p.name)});
+  v.turn=r(v.turn);
+  if(v.over&&v.over.w>=0)v.over.w=r(v.over.w);
+  const gid=x=>x?.pl?.map(p=>p.t.join()).join('|'),same=NET.seats&&gid(prev)===gid(v);
+  v.marks=same?prev.marks:{};
+  if(same&&v.turn===0&&v.ph==='clue'&&v.pool.includes(prev.sel)){v.sel=prev.sel;v.mode=prev.mode}
+  const wasOver=same&&prev.over,wasOut=same&&prev.pl[0].out;
+  NET.seats=m.seats;S=v;
+  ev=m.ev?{...m.ev,p:r(m.ev.p??0)}:null;
+  if(!same){$('#ov').hidden=true;busy=false}
+  save();draw();
+  if(S.over&&!wasOver){record();ended()}
+  else if(S.pl[0].out&&!wasOut&&!S.over){snd('lose');ov(`<h2>You are out</h2><p>Your five were ${S.pl[0].t.join(' · ')}. You can watch the others play on.</p><div class="acts"><button type="button" class="go" data-a="close">Watch</button></div>`)}
 }
 function guessForm(){
-  if(S.over)return;
+  if(S.over||me().out)return;
   const P=me();
   ov(`<h2>Call your five</h2><p>One chance. One wrong number and you are out.</p><form id="fGuess">${P.t.map((x,i)=>{const c=G.col(x),g=circled(c);return `<label class="gl k${c}"><span class="tl bk sm k${c}" aria-hidden="true">?</span><span>${ORD[i]}<br><small>${G.CN[c]}</small></span><input id="g${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${g??''}" aria-label="${ORD[i]} tile, ${G.CN[c]}"></label>`}).join('')}<p class="err" id="gErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Call it</button></div></form>`);
 }
@@ -422,25 +596,29 @@ function resultCard(){
 }
 
 const act={
-  flip(c){if(!(mine()&&S.ph==='reveal'))return;const f=G.reveal(S,c);if(f==null)return;S.last=f;ev={flip:f};S.ph='clue';say(`You flipped ${f}.`);commit()},
+  flip(c){if(mine()&&S.ph==='reveal')play({a:'flip',c})},
   pick(n){if(!(mine()&&S.ph==='clue'))return;S.sel=n;S.mode=null;snd('pick');draw()},
-  sort(){
-    if(!(mine()&&S.ph==='clue'&&S.sel!=null))return;
-    const n=S.sel,j=G.clue(S,0,n,'s'),t=me().t,cn=i=>G.CN[G.col(t[i])];
-    ev={ask:n,ty:'s',ans:j};
-    say(`${n} sorts ${j===0?'below all your tiles':j===5?'above all your tiles':`between your ${cn(j-1)} and ${cn(j)} tiles`}.`);endMine();
-  },
+  sort(){if(mine()&&S.ph==='clue'&&S.sel!=null)play({a:'ask',n:S.sel,ty:'s'})},
   cmp(){if(mine()&&S.sel!=null){S.mode='c';draw()}},
   back(){S.mode=null;draw()},
-  slot(i){if(!(mine()&&S.mode==='c'&&S.sel!=null))return;const n=S.sel,y=G.clue(S,0,n,'c',i);ev={ask:n,ty:'c',ans:y};say(`${n} vs your ${G.CN[G.col(me().t[i])]} tile: ${y?'same':'different'} dots.`);endMine()},
+  slot(i){if(mine()&&S.mode==='c'&&S.sel!=null)play({a:'ask',n:S.sel,ty:'c',i})},
   pad(){document.body.classList.toggle('padopen')},
   prefs(){prefsForm()},
   mark(n){if(S.over)return;const m=S.marks[n];if(!m)S.marks[n]='x';else if(m==='x')S.marks[n]='o';else delete S.marks[n];commit()},
   erase(_,b){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to erase';return}S.marks={};commit()},
-  pass(){if(mine()&&S.ph==='idle')endMine()},
+  pass(){if(mine()&&S.ph==='idle')play({a:'pass'})},
   know(){guessForm()},
   new(){newForm()},
-  close(){closeOv()}
+  close(){closeOv()},
+  host(){enter(newCode(),true)},
+  joinf(){joinForm('')},
+  share(_,b){
+    const url=location.origin+location.pathname+'?room='+NET.code;
+    if(navigator.share)navigator.share({title:'Unseen',text:`Join my Unseen room: ${NET.code}`,url}).catch(()=>{});
+    else navigator.clipboard?.writeText(url).then(()=>{b.textContent='Link copied'},()=>{});
+  },
+  leave(){leave();closeOv()},
+  again(){deal()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;act[b.dataset.a]?.(+b.dataset.n,b)});
 document.addEventListener('submit',e=>{
@@ -458,14 +636,21 @@ document.addEventListener('submit',e=>{
       if(!Number.isInteger(v)||v<1||v>60||G.col(v)!==c){$('#gErr').textContent=`${ORD[i]}: enter one of the ${G.CN[c]} numbers.`;return}
       if(i&&v<=g[i-1]){$('#gErr').textContent='The numbers must rise from 1st to 5th.';return}
     }
-    const ok=g.every((v,i)=>v===P.t[i]);
-    S.over={w:ok?0:-1};say(`You call ${g.join(', ')}: ${ok?'correct!':'wrong.'}`);record();
-    $('#ov').hidden=true;busy=false;commit();ended();
+    $('#ov').hidden=true;busy=false;play({a:'call',g});
   }
   if(f.id==='fPrefs')closeOv();
+  if(f.id==='fJoin'){
+    const code=f.elements.code.value.toUpperCase().replace(/[^A-Z]/g,'');
+    if(code.length!==5){$('#jErr').textContent='The room code has 5 letters.';return}
+    setName(f.elements.pname.value);enter(code,false);
+  }
+  if(f.id==='fRoom'&&NET?.host)deal();
 });
+const setName=v=>lsSet('unseen-name',clean(v));
 document.addEventListener('change',e=>{
   const i=e.target;
+  // a new name in the room card goes to the others straight away
+  if(i.form?.id==='fRoom'&&i.name==='pname'&&NET){setName(i.value);if(NET.host){NET.players[0].name=myName();sendLobby()}else hello()}
   if(i.form?.id!=='fPrefs')return;
   prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();draw();
 });
@@ -473,8 +658,7 @@ document.addEventListener('change',e=>{
 // taps on the 3D table: a heap piece flips that very piece, a face-up one is picked, one of yours answers "same dots as…"
 function tap3d(n){
   if(busy||!S||S.over)return;
-  const i=S.sup.indexOf(n);
-  if(i>=0){if(mine()&&S.ph==='reveal'){S.sup.splice(i,1);S.sup.unshift(n);act.flip(G.col(n))}return}
+  if(S.sup.includes(n)){if(mine()&&S.ph==='reveal')play({a:'flip',n});return}
   if(S.pool.includes(n))return act.pick(n);
   const j=me().t.indexOf(n);
   if(j>=0)act.slot(j);
@@ -503,6 +687,12 @@ function start(d){
   if(!S||!S.pl){S=G.newGame(2,'normal');say('New deal. You go first.');save()}
   mount3d();
   draw();
+  // a join link (?room=CODE), or a room this phone was in until the page reloaded (iOS reloads pages left in the background)
+  const q=new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5),R=lsGet('unseen-room');
+  if(q)try{history.replaceState(null,'',location.pathname)}catch(e){}
+  if(R&&Date.now()-R.at<3*3600e3&&R.S?.pl&&(!q||q===R.code))return enter(R.code,R.host,R);
+  try{localStorage.removeItem('unseen-room')}catch(e){}
+  if(q)return joinForm(q);
   if(S.over)resultCard();else runBots();
 }
 window.claude?.hot?.snapshot?.(()=>({S}));

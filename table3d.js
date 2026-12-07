@@ -344,7 +344,7 @@ export async function mountTable(box, G, on) {
   function say(k, text) {
     if (!S0 || k >= N) return;
     const [x, y] = k ? proj(k, 0, 3.6, -0.7) : proj(0, 0, 3.2, 0), b = document.createElement('div');
-    b.className = 't3say'; b.textContent = text; b.style.left = Math.min(Math.max(x, 100), box.clientWidth - 100) + 'px'; b.style.top = y + 'px';
+    b.className = 't3say'; b.textContent = text; b.style.left = Math.min(Math.max(x, 100), box.clientWidth - 100) + 'px'; b.style.top = Math.max(y, 64) + 'px'; // the far seat's bubble would leave the top of the table
     box.append(b);
     setTimeout(() => b.remove(), 1700 * speed + 300);
   }
