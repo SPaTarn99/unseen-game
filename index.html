@@ -188,17 +188,19 @@ body.td .talk span:nth-last-child(n+3){display:none}
 /* the closed-eye U from the app icon (#eye below): in the title, on the black loading screen of the home-screen app, and opening on the result card */
 .eye{display:inline-block;overflow:visible}
 h1 .eye{width:38px;height:31px;margin-right:8px;vertical-align:-2px}
-.card .eye{display:block;width:96px;height:94px;margin:0 auto 6px;--eyeline:var(--ink)}
-.opening .lid{transform-box:fill-box;transform-origin:50% 100%;animation:lid .35s ease-out .35s both}
-.opening .pupil{transform-box:fill-box;transform-origin:center;animation:pupil .3s ease-out .55s both}
-@keyframes lid{from{transform:scaleY(0)}}
-@keyframes pupil{from{transform:scale(0)}}
+.card .eye{display:block;width:96px;height:88px;margin:0 auto 6px;--eyeline:var(--ink)}
+.card .eye:not(.opening) .shut{display:none}
+.opening .shut,.opening .wide{transform-box:fill-box;transform-origin:center}
+.opening .shut{animation:shut .18s ease-in .3s both}
+.opening .wide{animation:wide .28s ease-out .48s both}
+@keyframes shut{to{transform:scaleY(0)}}
+@keyframes wide{from{transform:scaleY(0)}}
 #splash{position:fixed;inset:0;z-index:20;background:#000;color:var(--ivory);place-items:center;display:none;transition:opacity .4s}
 .sa #splash{display:grid}
 @media(display-mode:standalone){#splash{display:grid}}
 #splash .eye{width:112px;height:92px}
 #splash.off{opacity:0;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.opening .lid,.opening .pupil{animation:none}#splash{transition:none}}
+@media(prefers-reduced-motion:reduce){.opening .wide{animation:none}.opening .shut{display:none}#splash{transition:none}}
 </style>
 </head>
 <body>
@@ -665,7 +667,9 @@ function prefsForm(){
 function resultCard(open){
   const w=S.over.w,rows=S.pl.map((P,i)=>({P,i,r:i===w?'Winner':P.out||w<0&&!NET&&i===0?'Out':''})).sort((a,b)=>(b.i===w)-(a.i===w));
   const tb=`<p class="hint">Tap a name to see that player's pad.</p><table class="res"><thead><tr><th>Player</th><th>Their five</th><th>Asked</th></tr></thead><tbody>${rows.map(({P,i,r})=>`<tr${i===w?' class="win"':''}><td><button type="button" class="nmb" data-a="padof" data-n="${i}">${esc(P.name)} ›</button>${NET&&i===0?' (you)':''}${r?`<br><small>${r}</small>`:''}</td><td><span class="row">${P.t.map(n=>chip(n)).join('')}</span></td><td>${P.sort.length+P.cmp.length}</td></tr>`).join('')}</tbody></table>`;
-  const eye=`<svg class="eye${open?' opening':''}" viewBox="16 0 224 220" aria-hidden="true"><use href="#eye" x="16" y="36" width="224" height="184"/><path class="lid" d="M64 56A64 40 0 0 1 192 56" fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"/><circle class="pupil" cx="128" cy="92" r="32" fill="currentColor"/><circle class="pupil" cx="140" cy="80" r="9" style="fill:var(--paper)"/></svg>`;
+  // open eye: almond lids, iris and pupil, the five coloured lashes now on the upper lid; .shut is the closed U it blinks open from
+  const L=['M53.4 87.7L30.2 72','M89.5 65.6L76.4 40.9','M128 56V28','M166.5 65.6L179.6 40.9','M202.6 87.7L225.8 72'],LC=['#e0473d','#f4b83a','#2fa66a','#2f7fe0','#9a6bff'];
+  const eye=`<svg class="eye${open?' opening':''}" viewBox="16 14 224 206" aria-hidden="true"><use class="shut" href="#eye" x="16" y="36" width="224" height="184"/><g class="wide" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M36 128Q128 32 220 128Q128 224 36 128Z" stroke="currentColor" stroke-width="16"/><circle cx="128" cy="128" r="34" stroke="currentColor" stroke-width="12"/><circle cx="128" cy="128" r="17" fill="currentColor"/><circle cx="135" cy="121" r="6" style="fill:var(--paper)"/><path d="${L.join('')}" style="stroke:var(--eyeline,none)" stroke-width="24"/>${L.map((d,i)=>`<path d="${d}" stroke="${LC[i]}" stroke-width="16"/>`).join('')}</g></svg>`;
   if(open)snd('flip',350);
   ov(`${eye}<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
 }
