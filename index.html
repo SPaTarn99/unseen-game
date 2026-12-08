@@ -176,6 +176,12 @@ body.td .talk span:nth-last-child(n+3){display:none}
 .res .win td{background:#f2c14e40}
 .res small{color:#5b4a3d;font-weight:800}
 .res .row{gap:3px;flex-wrap:nowrap}
+.nmb{background:none;padding:0;min-height:40px;font:800 15px/1.2 Nunito,system-ui,sans-serif;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-align:left}
+/* a player's worked-out pad */
+.pv{margin-bottom:12px}
+.pv .cell{min-height:32px;font-size:16px}
+.pv .real{background:#f2c14e66}
+.qs{margin:0 0 12px;padding-left:1.2em;font-size:15px}
 .credit a{color:inherit}
 </style>
 </head>
@@ -639,8 +645,25 @@ function prefsForm(){
 // the results table: the winner on top, then everyone's five and how many questions they asked
 function resultCard(){
   const w=S.over.w,rows=S.pl.map((P,i)=>({P,i,r:i===w?'Winner':P.out||w<0&&!NET&&i===0?'Out':''})).sort((a,b)=>(b.i===w)-(a.i===w));
-  const tb=`<table class="res"><thead><tr><th>Player</th><th>Their five</th><th>Asked</th></tr></thead><tbody>${rows.map(({P,i,r})=>`<tr${i===w?' class="win"':''}><td><b>${esc(P.name)}</b>${NET&&i===0?' (you)':''}${r?`<br><small>${r}</small>`:''}</td><td><span class="row">${P.t.map(n=>chip(n)).join('')}</span></td><td>${P.sort.length+P.cmp.length}</td></tr>`).join('')}</tbody></table>`;
+  const tb=`<p class="hint">Tap a name to see that player's pad.</p><table class="res"><thead><tr><th>Player</th><th>Their five</th><th>Asked</th></tr></thead><tbody>${rows.map(({P,i,r})=>`<tr${i===w?' class="win"':''}><td><button type="button" class="nmb" data-a="padof" data-n="${i}">${esc(P.name)} ›</button>${NET&&i===0?' (you)':''}${r?`<br><small>${r}</small>`:''}</td><td><span class="row">${P.t.map(n=>chip(n)).join('')}</span></td><td>${P.sort.length+P.cmp.length}</td></tr>`).join('')}</tbody></table>`;
   ov(`<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
+}
+
+// a player's pad as a perfect player would keep it, worked out from what they saw and asked: shows why a sharp rival calls so soon
+function padCard(p){
+  const P=S.pl[p],N=S.pl.length,you=p===0,nm=you?'you':esc(P.name),seen=G.seen(S,p),sols=G.solve(S,p),pos=P.t.map(G.col),oc=[0,1,2,3,4].map(G.ofCol);
+  const can=pos.map((_,i)=>new Set(sols.map(s=>s[i])));
+  let h=[0,1,2,3,4].map(c=>`<div class="hd k${c}">${G.CN[c]}<br>${ORD[pos.indexOf(c)]}</div>`).join('');
+  for(let k=0;k<12;k++)for(let c=0;c<5;c++){
+    const n=oc[c][k],i=pos.indexOf(c),m=seen.has(n)?'seen':!can[i].has(n)?'x':can[i].size===1?'o':'';
+    h+=`<span class="cell k${c} ${m}${P.t.includes(n)?' real':''}">${n}${pips(n)}</span>`;
+  }
+  const at=j=>j===0?'below their 1st':j===5?'above their 5th':`between their ${ORD[j-1]} and ${ORD[j]}`;
+  const qs=[...P.sort.map(([n,j])=>`${n} sorts ${at(j)}.`),...P.cmp.map(([n,i,y])=>`${n} vs their ${ORD[i]} (${G.CN[pos[i]]}): ${y?'same':'different'} dots.`)];
+  const lv=G.LV[S.level],rd=x=>Math.floor(x/N)+1,bot=!P.human&&(NET||!you);
+  const why=bot?`${nm} plays ${lv.name}: ${lv.smart?'every turn it asks the question that splits what is left most evenly':'it asks random questions'}, remembers every number it has seen, and calls ${lv.lag?`${lv.lag} rounds after it is sure`:'the moment it is sure'}.${P.sv!=null?` It was sure from round ${rd(P.sv)}; the game ended in round ${rd(S.no)}.`:''}`:'';
+  ov(`<h2>${you?'Your pad, worked out':nm+"'s pad"}</h2><p class="hint">What ${nm} could work out from everything ${you?'you':'they'} saw and asked. Grey: on the table or another rack. Crossed: ruled out by the questions. Circled: the only number left. Gold: the real five.</p><div class="grid pv">${h}</div><p><b>${sols.length===1?'Only one set of five fits.':`${sols.length} sets of five still fit.`}</b> ${seen.size} numbers seen.</p>${qs.length?`<p class="lbl">Questions asked (${qs.length})</p><ul class="qs">${qs.map(q=>`<li>${q}</li>`).join('')}</ul>`:''}${why?`<p>${why}</p>`:''}<div class="acts"><button type="button" class="go" data-a="results">Back to results</button></div>`);
+  $('#ov .card').scrollTop=0; // focus went to the button at the bottom; start at the pad
 }
 
 const act={
@@ -657,6 +680,7 @@ const act={
   pass(){if(mine()&&S.ph==='idle')play({a:'pass'})},
   know(){guessForm()},
   results(){if(S.over)resultCard()},
+  padof(p){if(S.over&&S.pl[p])padCard(p)},
   new(){newForm()},
   close(){closeOv()},
   host(){enter(newCode(),true)},
