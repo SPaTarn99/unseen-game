@@ -184,6 +184,17 @@ body.td .talk span:nth-last-child(n+3){display:none}
 .pv .cell{min-height:32px;font-size:16px}
 .pv .real{background:#f2c14e66}
 .qs{margin:0 0 12px;padding-left:1.2em;font-size:15px}
+/* the pad replay: newly crossed numbers get the pencil cross, a number left alone gets circled */
+.rpt{min-height:4.4em;margin:0 0 6px}
+.rpc{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.rpc input{flex:1;min-width:0;accent-color:#8a5a2b}
+.rpc button{min-width:46px;padding-inline:10px}
+.cell.fx::after{animation:xin .3s ease-out var(--d) both}
+@keyframes xin{from{opacity:0;transform:scale(1.8)}}
+.cell.fo{animation:oin .35s ease-out var(--d) both}
+@keyframes oin{from{box-shadow:inset 0 0 0 0 var(--c)}}
+.ask{font-weight:800;font-size:18px}
+@media(prefers-reduced-motion:reduce){.cell.fx::after,.cell.fo{animation:none}}
 .credit a{color:inherit}
 /* the closed-eye U from the app icon (#eye below): in the title, on the black loading screen of the home-screen app, and opening on the result card */
 .eye{display:inline-block;overflow:visible}
@@ -266,9 +277,10 @@ const G=(()=>{
   function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
   function take(S,c){const i=S.sup.findIndex(n=>col(n)===c);return i<0?null:S.sup.splice(i,1)[0]}
   function newGame(bots,level,r=Math.random){
-    const S={level,sup:shuffle(Array.from({length:60},(_,i)=>i+1),r),pool:[],pub:[],pl:[],turn:0,ph:'reveal',no:0,mt:0,log:[],over:null,marks:{},sel:null,mode:null,last:null};
+    // pt: the turn each face-up number came up (-1: at the deal); questions carry their turn too, so a pad can be replayed
+    const S={level,sup:shuffle(Array.from({length:60},(_,i)=>i+1),r),pool:[],pub:[],pt:[],pl:[],turn:0,ph:'reveal',no:0,mt:0,log:[],over:null,marks:{},sel:null,mode:null,last:null};
     ['You','Nok','Tam','Ploy'].slice(0,bots+1).forEach(name=>S.pl.push({name,t:[0,1,2,3,4].map(c=>take(S,c)).sort((a,b)=>a-b),sort:[],cmp:[],sv:null}));
-    for(let c=0;c<5;c++){const n=take(S,c);S.pool.push(n);S.pub.push(n)}
+    for(let c=0;c<5;c++){const n=take(S,c);S.pool.push(n);S.pub.push(n);S.pt.push(-1)}
     return S;
   }
   function seen(S,p){const s=new Set(S.pub);S.pl.forEach((q,i)=>{if(i!==p)q.t.forEach(n=>s.add(n))});return s}
@@ -283,11 +295,11 @@ const G=(()=>{
     })(0,0);
     return out;
   }
-  function reveal(S,c){const n=take(S,c);if(n!=null){S.pool.push(n);S.pub.push(n)}return n}
+  function reveal(S,c){const n=take(S,c);if(n!=null){S.pool.push(n);S.pub.push(n);S.pt?.push(S.no)}return n}
   function clue(S,p,n,type,i){
     const P=S.pl[p];S.pool.splice(S.pool.indexOf(n),1);
-    if(type==='s'){const j=P.t.filter(x=>x<n).length;P.sort.push([n,j]);return j}
-    const y=dots(P.t[i])===dots(n);P.cmp.push([n,i,y]);return y;
+    if(type==='s'){const j=P.t.filter(x=>x<n).length;P.sort.push([n,j,S.no]);return j}
+    const y=dots(P.t[i])===dots(n);P.cmp.push([n,i,y,S.no]);return y;
   }
   // the turn passes on, past anyone who is out after a wrong call
   function next(S){S.no++;const N=S.pl.length;for(let k=0;k<N;k++){S.turn=(S.turn+1)%N;if(!S.pl[S.turn].out)break}S.ph=S.sup.length?'reveal':S.pool.length?'clue':'idle';S.sel=null;S.mode=null}
@@ -295,20 +307,53 @@ const G=(()=>{
     const d={p};
     if(S.ph==='reveal'){const cs=[...new Set(S.sup.map(col))];d.flip=reveal(S,cs[r()*cs.length|0])}
     if(!S.pool.length)return d;
-    let best;
-    if(smart){
-      // pick the question whose answer splits the remaining possibilities most evenly
-      const sols=solve(S,p,20000);let bs=Infinity;
-      for(const n of S.pool)for(const[ty,i]of OPTS){
-        const m=new Map();
-        for(const s of sols){const k=ty==='s'?s.filter(x=>x<n).length:dots(s[i])===dots(n);m.set(k,(m.get(k)||0)+1)}
-        let sc=r()*.5;for(const v of m.values())sc+=v*v;
-        if(sc<bs){bs=sc;best=[n,ty,i]}
-      }
-    }else best=[S.pool[r()*S.pool.length|0],r()<.5?'s':'c',r()*5|0];
+    const best=smart?bestAsk(S,p,r).ask:[S.pool[r()*S.pool.length|0],r()<.5?'s':'c',r()*5|0];
     d.ask=best;d.ans=clue(S,p,...best);
     return d;
   }
+  // how the sets in sols fall apart by the answer to a question: answer -> how many sets give it
+  function split(sols,n,ty,i){const m=new Map();for(const s of sols){const k=ty==='s'?s.filter(x=>x<n).length:dots(s[i])===dots(n);m.set(k,(m.get(k)||0)+1)}return m}
+  // the question whose answers split what is left most evenly (r: a little noise between equal ones); the sharp rivals ask it, the hint shows it
+  function bestAsk(S,p,r=Math.random){
+    const sols=solve(S,p,20000);let bs=Infinity,best=null;
+    for(const n of S.pool)for(const[ty,i]of OPTS){
+      const m=split(sols,n,ty,i);
+      let sc=r()*.5;for(const v of m.values())sc+=v*v;
+      if(sc<bs){bs=sc;best={ask:[n,ty,i],of:sols.length,split:[...m.values()].sort((a,b)=>b-a)}}
+    }
+    return best;
+  }
+  // player p's pad over time: the deal, then each run of pieces turned up and each of p's own questions (others' questions tell p nothing),
+  // with what still fits after it; null for games from before the turn stamps
+  function trace(S,p){
+    const P=S.pl[p],ev=[];
+    if(!S.pt||S.pt.length!==S.pub.length)return null;
+    S.pub.forEach((n,k)=>ev.push({no:S.pt[k],n}));
+    for(const[n,j,no]of P.sort)ev.push({no,ask:[n,'s',0,j]});
+    for(const[n,i,y,no]of P.cmp)ev.push({no,ask:[n,'c',i,y]});
+    if(ev.some(e=>e.no==null))return null;
+    ev.sort((a,b)=>a.no-b.no||!!a.ask-!!b.ask); // a turn's flip comes before its question
+    const W={t:P.t,sort:[],cmp:[]},V={pub:[],pl:S.pl.map((q,i)=>i===p?W:q)},out=[];
+    let sols=null,k=0;
+    const add=st=>{sols=solve(V,p);st.n=sols.length;st.can=[0,1,2,3,4].map(i=>new Set(sols.map(s=>s[i])));st.seen=seen(V,p);out.push(st)};
+    while(k<ev.length&&ev[k].no<0)V.pub.push(ev[k++].n);
+    add({no:-1});
+    while(k<ev.length){
+      const e=ev[k];
+      if(e.ask){
+        const[n,ty,i,a]=e.ask,m=split(sols,n,ty,i);
+        if(ty==='s')W.sort.push([n,a]);else W.cmp.push([n,i,a]);
+        add({no:e.no,ask:e.ask,split:[...m.values()].sort((x,y)=>y-x)});k++;
+      }else{
+        const f=[];
+        while(k<ev.length&&!ev[k].ask){f.push(ev[k].n);V.pub.push(ev[k++].n)}
+        add({no:e.no,to:ev[k-1].no,flips:f});
+      }
+    }
+    return out;
+  }
+  // a dealer that deals the same for the same text, so the daily puzzle is one deal for everyone (mulberry32)
+  function rng(t){let a=0;for(const ch of t)a=Math.imul(a^ch.charCodeAt(0),2654435761)>>>0;return()=>{a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}}
   // a rival calls once it is sure and its level's delay has passed
   function checkCalls(S){
     const L=LV[S.level].lag*S.pl.length;
@@ -319,7 +364,7 @@ const G=(()=>{
     }
     return -1;
   }
-  return {CN,col,dots,ofCol,LV,newGame,seen,solve,reveal,clue,next,botTurn,checkCalls};
+  return {CN,col,dots,ofCol,LV,newGame,seen,solve,reveal,clue,next,botTurn,checkCalls,bestAsk,trace,rng};
 })();
 </script>
 
@@ -350,6 +395,9 @@ const applyPrefs=()=>{
 };
 applyPrefs();
 const stats=()=>({played:0,won:0,best:null,...lsGet('unseen-stats')});
+// the daily puzzle: one deal per local date; the share text links to the public copy even when played in the Claude artifact
+const today=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
+const SITE='https://spatarn99.github.io/unseen-game/';
 
 // sounds go through Web Audio; iOS only lets it start inside a tap
 const AC=window.AudioContext||window.webkitAudioContext,SND={};
@@ -380,7 +428,8 @@ function say(t){S.log.push(t);if(S.log.length>80)S.log.shift()}
 
 function resultText(){
   const w=S.over.w,t=me().t.join(' · ');
-  if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`Solved in ${S.mt} turns. Your five: ${t}.`;
+  const h=S.hints?` with ${S.hints} hint${S.hints>1?'s':''}`:'';
+  if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`${S.daily?"Today's puzzle solved":'Solved'} in ${S.mt} turns${h}. Your five: ${t}.`;
   if(w<0)return NET?`No one called it right. Your five were ${t}.`:`Wrong call, so you are out. Your five were ${t}.`;
   return `${S.pl[w].name} called their five first. Yours were ${t}.`;
 }
@@ -388,7 +437,7 @@ function resultText(){
 function draw(){
   const P=me(),bots=S.pl.slice(1),N=S.pl.length,cs=P.t.map(G.col),over=!!S.over,last=S.last;
   S.last=null;
-  let sub=`${NET?`Room ${NET.code}${NET.st==='online'?'':' · reconnecting…'}`:bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
+  let sub=`${NET?`Room ${NET.code}${NET.st==='online'?'':' · reconnecting…'}`:bots.length?bots.length+' rival'+(bots.length>1?'s':'')+', '+G.LV[S.level].name.toLowerCase():S.daily?`Daily puzzle ${S.daily}`:'Solo puzzle'} · round ${Math.floor(S.no/N)+1}`;
   if(prefs.hint&&!over){const k=G.solve(S,0,1001).length;sub+=k===1?' · only one set fits: call it!':` · ${k>1000?'1000+':k} sets still fit`}
   $('#sub').textContent=sub;
   $('#know').disabled=over||!!P.out;
@@ -430,7 +479,7 @@ function draw(){
   else if(!mine())m=`${S.pl[S.turn].name} is playing…`;
   else if(S.ph==='reveal')m=T3?'Your turn: tap a face-down piece to flip it.':'Your turn: flip a tile from any pile.';
   else if(S.ph==='idle'){m='No tiles left to flip or ask about.';b='<button data-a="pass">Pass</button>'}
-  else if(S.sel==null)m=T3?'Tap a face-up piece to ask about it.':'Pick a face-up tile to ask about.';
+  else if(S.sel==null){m=T3?'Tap a face-up piece to ask about it.':'Pick a face-up tile to ask about.';b='<button class="ghost" data-a="best">Best question?</button>'}
   else if(S.mode==='c'){m=T3?`Tap one of your pieces to compare with ${S.sel}.`:`Tap your hidden tile to compare with ${S.sel}.`;b='<button class="ghost" data-a="back">Back</button>'}
   else{m=`Ask about ${S.sel}:`;b='<button class="gold" data-a="sort">Where does it sort?</button><button data-a="cmp">Same dots as…</button>'}
   $('#msg').textContent=m;
@@ -466,6 +515,8 @@ function record(){
   st.played++;
   if(S.over.w===0){st.won++;if(S.pl.length===1&&(st.best==null||S.mt<st.best))st.best=S.mt}
   lsSet('unseen-stats',st);
+  // only the first go at a day's puzzle counts
+  if(S.daily&&lsGet('unseen-daily')?.d!==S.daily)lsSet('unseen-daily',{d:S.daily,ok:S.over.w===0,turns:S.mt,hints:S.hints||0});
   snd(S.over.w===0?'win':'lose',T3?700:0);
 }
 // on the 3D table, let your rack turn round before the result card covers it
@@ -489,7 +540,8 @@ function endTurn(p){if(p===0)S.mt++;G.next(S);afterTurn()}
 function flipBy(p,c,n){
   if(S.over||S.turn!==p||S.ph!=='reveal')return;
   // a tap on the 3D heap flips that very piece
-  if(n!=null){const i=S.sup.indexOf(n);if(i<0)return;S.sup.splice(i,1);S.sup.unshift(n);c=G.col(n)}
+  // (the daily puzzle flips by colour only, so every phone turns up the same numbers)
+  if(n!=null){const i=S.sup.indexOf(n);if(i<0)return;c=G.col(n);if(!S.daily){S.sup.splice(i,1);S.sup.unshift(n)}}
   const f=G.reveal(S,c);if(f==null)return;
   S.last=f;ev={p,flip:f};S.ph='clue';say(`${who(p)} flipped ${f}.`);commit();
 }
@@ -528,13 +580,13 @@ function run(p,m){
 }
 function play(m){if(NET&&!NET.host)NET.R.send({...m,t:'act',f:myId});else run(0,m)}
 
-function ov(h){const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;busy=true;if(!NET)clearTimeout(tm);o.querySelector('input:checked,input,button')?.focus()}
-function closeOv(){$('#ov').hidden=true;busy=false;runBots()}
+function ov(h){if(RP){clearInterval(RP.tm);RP=null}const o=$('#ov');o.innerHTML=`<div class="card" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;busy=true;if(!NET)clearTimeout(tm);o.querySelector('input:checked,input,button')?.focus()}
+function closeOv(){if(RP){clearInterval(RP.tm);RP=null}$('#ov').hidden=true;busy=false;runBots()}
 function newForm(){
   if(NET&&!NET.seats)return lobbyCard();
   if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
-  const nb=S?S.pl.length-1:2,lv=S?S.level:'normal';
-  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code. The host can fill empty seats with computer players.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
+  const nb=S?S.pl.length-1:2,lv=S?S.level:'normal',dd=lsGet('unseen-daily'),done=dd?.d===today();
+  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Daily puzzle</h2><p>One deal a day, the same on every phone. Play it alone, then compare your turns with friends.${done?` <b>Today: ${dd.ok?`solved in ${dd.turns} turns`:'wrong call'}.</b>`:''}</p><div class="acts"><button type="button" class="go" data-a="daily">${done?'Play it again':"Play today's puzzle"}</button></div><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code. The host can fill empty seats with computer players.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
 }
 
 // ---- online rooms: the host's phone runs the game; friends' phones send their moves and show what the host sends back
@@ -671,24 +723,79 @@ function resultCard(open){
   const L=['M53.4 87.7L30.2 72','M89.5 65.6L76.4 40.9','M128 56V28','M166.5 65.6L179.6 40.9','M202.6 87.7L225.8 72'],LC=['#e0473d','#f4b83a','#2fa66a','#2f7fe0','#9a6bff'];
   const eye=`<svg class="eye${open?' opening':''}" viewBox="16 14 224 206" aria-hidden="true"><use class="shut" href="#eye" x="16" y="36" width="224" height="184"/><g class="wide" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M36 128Q128 32 220 128Q128 224 36 128Z" stroke="currentColor" stroke-width="16"/><circle cx="128" cy="128" r="34" stroke="currentColor" stroke-width="12"/><circle cx="128" cy="128" r="17" fill="currentColor"/><circle cx="135" cy="121" r="6" style="fill:var(--paper)"/><path d="${L.join('')}" style="stroke:var(--eyeline,none)" stroke-width="24"/>${L.map((d,i)=>`<path d="${d}" stroke="${LC[i]}" stroke-width="16"/>`).join('')}</g></svg>`;
   if(open)snd('flip',350);
-  ov(`${eye}<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
+  ov(`${eye}<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts">${S.daily?'<button type="button" class="ghost" data-a="dshare">Share</button>':''}<button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
 }
 
-// a player's pad as a perfect player would keep it, worked out from what they saw and asked: shows why a sharp rival calls so soon
+// a player's pad as a perfect player would keep it, worked out from what they saw and asked: shows why a sharp rival calls so soon.
+// It plays back step by step from the deal (RP: the open replay); games from before the turn stamps get the finished pad only
+let RP=null;
+const padMark=(st,i,n)=>st.seen.has(n)?'seen':!st.can[i].has(n)?'x':st.can[i].size===1?'o':'';
 function padCard(p){
-  const P=S.pl[p],N=S.pl.length,you=p===0,nm=you?'you':esc(P.name),seen=G.seen(S,p),sols=G.solve(S,p),pos=P.t.map(G.col),oc=[0,1,2,3,4].map(G.ofCol);
-  const can=pos.map((_,i)=>new Set(sols.map(s=>s[i])));
+  const P=S.pl[p],N=S.pl.length,you=p===0,nm=you?'you':esc(P.name),Nm=you?'You':nm,yr=you?'your':'their',pos=P.t.map(G.col),oc=[0,1,2,3,4].map(G.ofCol);
+  const tr=G.trace(S,p),last=tr?tr[tr.length-1]:(()=>{const sols=G.solve(S,p);return{n:sols.length,seen:G.seen(S,p),can:pos.map((_,i)=>new Set(sols.map(s=>s[i])))}})();
   let h=[0,1,2,3,4].map(c=>`<div class="hd k${c}">${G.CN[c]}<br>${ORD[pos.indexOf(c)]}</div>`).join('');
-  for(let k=0;k<12;k++)for(let c=0;c<5;c++){
-    const n=oc[c][k],i=pos.indexOf(c),m=seen.has(n)?'seen':!can[i].has(n)?'x':can[i].size===1?'o':'';
-    h+=`<span class="cell k${c} ${m}${P.t.includes(n)?' real':''}">${n}${pips(n)}</span>`;
-  }
-  const at=j=>j===0?'below their 1st':j===5?'above their 5th':`between their ${ORD[j-1]} and ${ORD[j]}`;
-  const qs=[...P.sort.map(([n,j])=>`${n} sorts ${at(j)}.`),...P.cmp.map(([n,i,y])=>`${n} vs their ${ORD[i]} (${G.CN[pos[i]]}): ${y?'same':'different'} dots.`)];
+  for(let k=0;k<12;k++)for(let c=0;c<5;c++){const n=oc[c][k];h+=`<span class="cell k${c} ${padMark(last,pos.indexOf(c),n)}${P.t.includes(n)?' real':''}" data-n="${n}">${n}${pips(n)}</span>`}
+  const at=j=>j===0?`below ${yr} 1st`:j===5?`above ${yr} 5th`:`between ${yr} ${ORD[j-1]} and ${ORD[j]}`;
   const lv=G.LV[S.level],rd=x=>Math.floor(x/N)+1,bot=!P.human&&(NET||!you);
   const why=bot?`${nm} plays ${lv.name}: ${lv.smart?'every turn it asks the question that splits what is left most evenly':'it asks random questions'}, remembers every number it has seen, and calls ${lv.lag?`${lv.lag} rounds after it is sure`:'the moment it is sure'}.${P.sv!=null?` It was sure from round ${rd(P.sv)}; the game ended in round ${rd(S.no)}.`:''}`:'';
-  ov(`<h2>${you?'Your pad, worked out':nm+"'s pad"}</h2><p class="hint">What ${nm} could work out from everything ${you?'you':'they'} saw and asked. Grey: on the table or another rack. Crossed: ruled out by the questions. Circled: the only number left. Gold: the real five.</p><div class="grid pv">${h}</div><p><b>${sols.length===1?'Only one set of five fits.':`${sols.length} sets of five still fit.`}</b> ${seen.size} numbers seen.</p>${qs.length?`<p class="lbl">Questions asked (${qs.length})</p><ul class="qs">${qs.map(q=>`<li>${q}</li>`).join('')}</ul>`:''}${why?`<p>${why}</p>`:''}<div class="acts"><button type="button" class="go" data-a="results">Back to results</button></div>`);
-  $('#ov .card').scrollTop=0; // focus went to the button at the bottom; start at the pad
+  const key=`<p class="hint">What ${nm} could work out from everything ${you?'you':'they'} saw and asked. Grey: on the table or another rack. Crossed: ruled out by the questions. Circled: the only number left. Gold: the real five.</p>`;
+  if(!tr){
+    const qs=[...P.sort.map(([n,j])=>`${n} sorts ${at(j)}.`),...P.cmp.map(([n,i,y])=>`${n} vs ${yr} ${ORD[i]} (${G.CN[pos[i]]}): ${y?'same':'different'} dots.`)];
+    ov(`<h2>${you?'Your pad, worked out':nm+"'s pad"}</h2>${key}<div class="grid pv">${h}</div><p><b>${last.n===1?'Only one set of five fits.':`${last.n} sets of five still fit.`}</b> ${last.seen.size} numbers seen.</p>${qs.length?`<p class="lbl">Questions asked (${qs.length})</p><ul class="qs">${qs.map(q=>`<li>${q}</li>`).join('')}</ul>`:''}${why?`<p>${why}</p>`:''}<div class="acts"><button type="button" class="go" data-a="results">Back to results</button></div>`);
+    $('#ov .card').scrollTop=0; // focus went to the button at the bottom; start at the pad
+    return;
+  }
+  const fit=(st,pv)=>`<b>${st.n===1?'Only one set of five fits':`${st.n} sets of five fit`}</b>${pv&&pv.n!==st.n?` (was ${pv.n})`:''}.`;
+  const list=a=>a.length<2?`${a[0]}`:a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+  // what each step says: what came up or what was asked, and how much it cut
+  const text=k=>{
+    const st=tr[k],pv=tr[k-1];
+    let t;
+    if(k===0)t=`The deal: ${st.seen.size} numbers in view${N>1?', counting the other racks':''}. ${fit(st)}`;
+    else if(st.flips)t=`Round ${rd(st.no)}${rd(st.to)>rd(st.no)?'–'+rd(st.to):''}: ${list(st.flips)} turned up. ${fit(st,pv)}`;
+    else{
+      const[n,ty,i,a]=st.ask;
+      t=`Round ${rd(st.no)}: ${Nm} asked ${ty==='s'?`where ${n} sorts. It goes ${at(a)}.`:`if ${n} has the same dots as ${yr} ${ORD[i]} (${G.CN[pos[i]]}): ${a?'same':'different'}.`} ${fit(st,pv)}`;
+      if(pv.n>1)t+=st.split.length>1?` Its answers could have left ${list(st.split)} of the ${pv.n} sets.`:' Every set gave the same answer, so it told nothing new.';
+    }
+    if(st.n===1&&(!pv||pv.n>1))t+=` Sure now: only one five is left.`;
+    return t;
+  };
+  ov(`<h2>${you?'Your pad, step by step':nm+"'s pad, step by step"}</h2>${key}<div class="grid pv" id="rpg">${h}</div><p class="rpt" id="rpt" aria-live="polite"></p><div class="rpc"><button type="button" class="ghost" data-a="rpgo" data-n="-1" aria-label="Step back">‹</button><button type="button" class="go" id="rpp" data-a="rpplay">Pause</button><button type="button" class="ghost" data-a="rpgo" data-n="1" aria-label="Next step">›</button><input type="range" id="rpr" min="0" max="${tr.length-1}" value="0" aria-label="Step"></div>${why?`<p>${why}</p>`:''}<div class="acts"><button type="button" class="go" data-a="results">Back to results</button></div>`);
+  RP={tr,pos,text,k:0,tm:0};
+  rpShow(0);
+  $('#ov .card').scrollTop=0;
+  rpPlay(true);
+}
+// show step k of the replay; going forward, the numbers it changes get struck, crossed or circled one after another with the pencil sound
+function rpShow(k,anim){
+  const R=RP;if(!R)return;
+  const st=R.tr[k],pv=anim&&k>0?R.tr[k-1]:null;let f=0;
+  R.k=k;
+  document.querySelectorAll('#rpg .cell').forEach(b=>{
+    const n=+b.dataset.n,i=R.pos.indexOf(G.col(n)),m=padMark(st,i,n),ch=pv&&padMark(pv,i,n)!==m;
+    b.className=b.className.replace(/ (seen|x|o|fresh|fx|fo)\b/g,'').replace(/^(cell k\d)/,`$1 ${m}`)+(ch?' '+(m==='seen'?'fresh':m==='x'?'fx':'fo'):'');
+    if(ch){b.style.setProperty('--d',Math.min(f,14)*70+'ms');if(f<6)snd('strike',f*120,.7);f++}
+  });
+  $('#rpt').innerHTML=R.text(k);
+  $('#rpr').value=k;
+}
+function rpPlay(on){
+  const R=RP;if(!R)return;
+  clearInterval(R.tm);R.tm=0;
+  if(on){if(R.k>=R.tr.length-1)rpShow(0);R.tm=setInterval(()=>{if(RP!==R)return clearInterval(R.tm);if(R.k>=R.tr.length-1)rpPlay(false);else rpShow(R.k+1,true)},prefs.fast?1200:2000)}
+  $('#rpp').textContent=on?'Pause':'Play';
+}
+
+// the question the Very hard rival would ask in your place, and why: its answers split the sets still fitting most evenly
+let hintAsk=null;
+function bestCard(){
+  if(!mine()||S.ph!=='clue')return;
+  const b=G.bestAsk(S,0);if(!b)return;
+  if(b.of===1)return ov(`<h2>Best move</h2><p>Only one set of five fits what you know. Call your five!</p><div class="acts"><button type="button" class="ghost" data-a="close">Not now</button><button type="button" class="go" data-a="know">Call your five</button></div>`);
+  if(S.hintNo!==S.no){S.hints=(S.hints||0)+1;S.hintNo=S.no;save()} // one hint per turn, however often it is opened
+  const[n,ty,i]=hintAsk=b.ask,sp=b.split;
+  ov(`<h2>Best question</h2><p class="ask">${ty==='s'?`Where does ${n} sort among your pieces?`:`Does ${n} have the same dots as your ${ORD[i]} (${G.CN[G.col(me().t[i])]})?`}</p><p>${b.of} sets of five still fit what you know. Its answers would leave ${sp.length>1?sp.slice(0,-1).join(', ')+' or '+sp[sp.length-1]:sp[0]} of them, so whatever the answer, at least ${b.of-sp[0]} go.</p><p class="hint">That is the Very hard rival's trick: it asks the question whose answers split what is left most evenly, so no answer leaves many.</p><div class="acts"><button type="button" class="ghost" data-a="close">Not now</button><button type="button" class="go" data-a="useb">Ask it</button></div>`);
 }
 
 const act={
@@ -706,6 +813,20 @@ const act={
   know(){guessForm()},
   results(){if(S.over)resultCard()},
   padof(p){if(S.over&&S.pl[p])padCard(p)},
+  rpgo(d){if(!RP)return;rpPlay(false);const k=Math.max(0,Math.min(RP.tr.length-1,RP.k+d));if(k!==RP.k)rpShow(k,d>0)},
+  rpplay(){if(RP)rpPlay(!RP.tm)},
+  best(){bestCard()},
+  useb(){const a=hintAsk;hintAsk=null;closeOv();if(a&&mine()&&S.ph==='clue'&&S.pool.includes(a[0]))play({a:'ask',n:a[0],ty:a[1],i:a[2]})},
+  daily(){
+    const d=today();
+    clearTimeout(tm);S=G.newGame(0,'normal',G.rng('unseen-'+d));S.daily=d;say("Today's puzzle: the same deal on every phone.");
+    ev={deal:true};$('#ov').hidden=true;busy=false;commit();
+  },
+  dshare(_,b){
+    const h=S.hints||0,t=S.over.w===0?`Unseen daily ${S.daily}: I found my five in ${S.mt} turns${h?` (${h} hint${h>1?'s':''})`:''}.`:`Unseen daily ${S.daily}: wrong call after ${S.mt} turns.`;
+    if(navigator.share)navigator.share({title:'Unseen',text:t,url:SITE}).catch(()=>{});
+    else navigator.clipboard?.writeText(t+' '+SITE).then(()=>{b.textContent='Copied'},()=>{});
+  },
   new(){newForm()},
   close(){closeOv()},
   host(){enter(newCode(),true)},
@@ -745,6 +866,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='fRoom'&&NET?.host)deal();
 });
 const setName=v=>lsSet('unseen-name',clean(v));
+document.addEventListener('input',e=>{if(e.target.id==='rpr'&&RP){rpPlay(false);rpShow(+e.target.value)}});
 document.addEventListener('change',e=>{
   const i=e.target;
   // a new name in the room card goes to the others straight away
