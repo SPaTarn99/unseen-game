@@ -10,7 +10,9 @@
 <meta name="theme-color" content="#2c1c12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
 <title>Unseen number game</title>
+<script>if(navigator.standalone)document.documentElement.classList.add('sa')</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -183,11 +185,27 @@ body.td .talk span:nth-last-child(n+3){display:none}
 .pv .real{background:#f2c14e66}
 .qs{margin:0 0 12px;padding-left:1.2em;font-size:15px}
 .credit a{color:inherit}
+/* the closed-eye U from the app icon (#eye below): in the title, on the black loading screen of the home-screen app, and opening on the result card */
+.eye{display:inline-block;overflow:visible}
+h1 .eye{width:38px;height:31px;margin-right:8px;vertical-align:-2px}
+.card .eye{display:block;width:96px;height:94px;margin:0 auto 6px;--eyeline:var(--ink)}
+.opening .lid{transform-box:fill-box;transform-origin:50% 100%;animation:lid .35s ease-out .35s both}
+.opening .pupil{transform-box:fill-box;transform-origin:center;animation:pupil .3s ease-out .55s both}
+@keyframes lid{from{transform:scaleY(0)}}
+@keyframes pupil{from{transform:scale(0)}}
+#splash{position:fixed;inset:0;z-index:20;background:#000;color:var(--ivory);place-items:center;display:none;transition:opacity .4s}
+.sa #splash{display:grid}
+@media(display-mode:standalone){#splash{display:grid}}
+#splash .eye{width:112px;height:92px}
+#splash.off{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.opening .lid,.opening .pupil{animation:none}#splash{transition:none}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="eye" viewBox="16 36 224 184"><g fill="none" stroke-linecap="round"><path d="M64 56V92A64 64 0 0 0 192 92V56" stroke="currentColor" stroke-width="28"/><path d="M51.8 136L29.3 149M84 168.2L71 190.7M128 180V206M172 168.2L185 190.7M204.2 136L226.7 149" style="stroke:var(--eyeline,none)" stroke-width="26"/><path d="M51.8 136L29.3 149" stroke="#e0473d" stroke-width="18"/><path d="M84 168.2L71 190.7" stroke="#f4b83a" stroke-width="18"/><path d="M128 180V206" stroke="#2fa66a" stroke-width="18"/><path d="M172 168.2L185 190.7" stroke="#2f7fe0" stroke-width="18"/><path d="M204.2 136L226.7 149" stroke="#9a6bff" stroke-width="18"/></g></symbol></svg>
+<div id="splash" aria-hidden="true"><svg class="eye"><use href="#eye"/></svg></div>
 <header>
-  <h1>Unseen</h1>
+  <h1><svg class="eye" aria-hidden="true"><use href="#eye"/></svg>Unseen</h1>
   <span class="sub" id="sub"></span>
   <button class="gold" id="know" data-a="know">I know my five</button>
   <button class="ghost" data-a="new">New game</button>
@@ -450,7 +468,7 @@ function record(){
 }
 // on the 3D table, let your rack turn round before the result card covers it
 // in a room the game ends on someone else's move, so the result replaces whatever card is open
-function ended(){setTimeout(()=>{if(S?.over&&(!busy||NET))resultCard()},T3?1400:0)}
+function ended(){setTimeout(()=>{if(S?.over&&(!busy||NET))resultCard(true)},T3?1400:0)}
 function afterTurn(){
   if(!S.over){const b=G.checkCalls(S);if(b>0){S.over={w:b};say(`${S.pl[b].name} calls ${S.pl[b].t.join(', ')}. Correct!`);record()}}
   commit();
@@ -643,10 +661,13 @@ function prefsForm(){
   ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('simple','Simple view','A flat table with your pad, no 3D: everything at a glance.')}${o('piles','Colour piles','Face-down pieces in five piles by colour, easy to tap. Off: one mixed heap.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
 }
 // the results table: the winner on top, then everyone's five and how many questions they asked
-function resultCard(){
+// open: first showing at game end, when the closed eye opens (with a flip sound) as your five are revealed
+function resultCard(open){
   const w=S.over.w,rows=S.pl.map((P,i)=>({P,i,r:i===w?'Winner':P.out||w<0&&!NET&&i===0?'Out':''})).sort((a,b)=>(b.i===w)-(a.i===w));
   const tb=`<p class="hint">Tap a name to see that player's pad.</p><table class="res"><thead><tr><th>Player</th><th>Their five</th><th>Asked</th></tr></thead><tbody>${rows.map(({P,i,r})=>`<tr${i===w?' class="win"':''}><td><button type="button" class="nmb" data-a="padof" data-n="${i}">${esc(P.name)} ›</button>${NET&&i===0?' (you)':''}${r?`<br><small>${r}</small>`:''}</td><td><span class="row">${P.t.map(n=>chip(n)).join('')}</span></td><td>${P.sort.length+P.cmp.length}</td></tr>`).join('')}</tbody></table>`;
-  ov(`<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
+  const eye=`<svg class="eye${open?' opening':''}" viewBox="16 0 224 220" aria-hidden="true"><use href="#eye" x="16" y="36" width="224" height="184"/><path class="lid" d="M64 56A64 40 0 0 1 192 56" fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round"/><circle class="pupil" cx="128" cy="92" r="32" fill="currentColor"/><circle class="pupil" cx="140" cy="80" r="9" style="fill:var(--paper)"/></svg>`;
+  if(open)snd('flip',350);
+  ov(`${eye}<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
 }
 
 // a player's pad as a perfect player would keep it, worked out from what they saw and asked: shows why a sharp rival calls so soon
@@ -784,8 +805,10 @@ new IntersectionObserver(es=>{const v=es[0].isIntersecting;if(v!==padInView){pad
 function start(d){
   S=(d&&d.S)||load();
   if(!S||!S.pl){S=G.newGame(2,'normal');say('New deal. You go first.');save()}
-  if(!prefs.simple)mount3d();
+  const m3=prefs.simple?null:mount3d();
   draw();
+  // the black loading screen (home-screen app only) fades once the 3D table is up, or after 2.5 s at most
+  Promise.race([m3,new Promise(r=>setTimeout(r,2500))]).finally(()=>setTimeout(()=>{const s=$('#splash');s.classList.add('off');setTimeout(()=>s.remove(),450)},250));
   // a join link (?room=CODE), or a room this phone was in until the page reloaded (iOS reloads pages left in the background)
   const q=new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5),R=lsGet('unseen-room');
   if(q)try{history.replaceState(null,'',location.pathname)}catch(e){}
