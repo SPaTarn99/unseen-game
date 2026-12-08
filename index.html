@@ -46,7 +46,8 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .opp.now{background:#ffffff17}
 .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 .mid{display:grid;gap:12px}
-@media(min-width:560px){.mid{grid-template-columns:auto minmax(0,1fr)}}
+/* the face-up row never wraps: a 7th piece (after someone leaves mid-turn) makes them small */
+#pool{flex-wrap:nowrap}
 .tl{--s:44px;width:var(--s);height:calc(var(--s)*1.1);padding:0;min-height:0;border-radius:10px;display:inline-grid;place-items:center;align-content:center;gap:3px;font:600 calc(var(--s)*.42)/1 Fredoka,system-ui,sans-serif;background:var(--ivory);color:var(--c);box-shadow:0 3px 0 var(--edge),0 6px 10px #0006;flex:none}
 .tl i{display:flex;gap:3px}
 .tl i b{width:5px;height:5px;border-radius:50%;background:currentColor}
@@ -129,7 +130,9 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
 .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
 .new{animation:flip .45s ease-out}
-@media(prefers-reduced-motion:reduce){.new,.cell.fresh::before{animation:none}}
+@keyframes deal{from{opacity:0;transform:translateY(-28px) scale(.6)}}
+.dl{animation:deal .35s ease-out var(--d) both}
+@media(prefers-reduced-motion:reduce){.new,.dl,.cell.fresh::before{animation:none}}
 /* 3D table: the canvas fills the stage, names and speech sit on top of it */
 .ic{padding:0;width:44px;display:inline-grid;place-items:center}
 .stage{display:none;position:relative;overflow:hidden}
@@ -165,6 +168,14 @@ body.td .talk span:nth-last-child(n+3){display:none}
 .stats b{display:block;font:600 26px/1.1 Fredoka,system-ui,sans-serif}
 .stats span{font-size:13px;color:#5b4a3d}
 .credit{font-size:13px;color:#5b4a3d}
+/* results table */
+.res{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:15px}
+.res th{text-align:left;font-size:13px;color:#5b4a3d;padding:0 4px 4px}
+.res td{padding:8px 4px;border-top:1px solid #2b1d1522;vertical-align:middle}
+.res th:last-child,.res td:last-child{text-align:center}
+.res .win td{background:#f2c14e40}
+.res small{color:#5b4a3d;font-weight:800}
+.res .row{gap:3px;flex-wrap:nowrap}
 .credit a{color:inherit}
 </style>
 </head>
@@ -203,7 +214,7 @@ body.td .talk span:nth-last-child(n+3){display:none}
   <summary>How to play</summary>
   <ul>
     <li>Everyone has five pieces, one of each colour, standing on a rack from lowest to highest. You see every number except your own. Of your own pieces you only see the backs, so only the colours.</li>
-    <li>The numbers run from 1 to 60. Each number has a fixed colour (Red 1, 6, 11 …, Gold 2, 7, 12 …, Green 3, 8 …, Blue 4, 9 …, Violet 5, 10 …) and 1, 2 or 3 dots. Your pad shows all of them.</li>
+    <li>The numbers run from 1 to 60. Each number has a fixed colour and 1, 2 or 3 dots. Every run of five (1 to 5, 6 to 10 …) has one number of each colour, in a mixed order, so any colour can be high or low on a rack. Your pad shows all of them, a column per colour.</li>
     <li>On your turn, flip one face-down piece: tap any piece in the heap in the middle. Then pick any face-up piece and ask one question about it. <b>Where does it sort?</b> puts it in front of your rack, in the gap where it fits. <b>Same dots as…</b> compares its dots with one of your pieces (tap it): yes or no.</li>
     <li>Use what you learn to cross numbers out on your pad. Circle the ones you think are yours.</li>
     <li>Press <b>I know my five</b> at any time. You get one chance: all five right wins, one mistake and you are out. The computer rivals call once they are sure: the harder the level, the sooner.</li>
@@ -215,10 +226,13 @@ body.td .talk span:nth-last-child(n+3){display:none}
 <script id="logic">
 const G=(()=>{
   const CN=['Red','Gold','Green','Blue','Violet'];
-  const col=n=>(n-1)%5;
+  // every run of five (1-5, 6-10 …) has one number of each colour, in a mixed order (6 orders and their reverses, from a balance check),
+  // so a colour is as likely high as low on a rack. With Red 1, 6, 11 … ties in a run always went Red to Violet and racks leaned that way.
+  const CS='104234312012403021343240101324304214130242310241300314220314';
+  const col=n=>+CS[n-1];
   // 1-3 dots per number, four of each count in every colour
   const dots=n=>1+((((n-1)/5|0)*7+col(n)*5)%12)%3;
-  const ofCol=c=>Array.from({length:12},(_,k)=>5*k+c+1);
+  const ofCol=c=>Array.from({length:12},(_,k)=>CS.indexOf(c,5*k)+1);
   // lag = rounds a rival waits after it is sure; perfect logic is too fast for a human (see check.mjs)
   // with 3 rivals, first sure after ~5 rounds (random) or ~3 (smart), so calls land near 9, 7, 5 and 3 rounds
   const LV={easy:{name:'Easy',smart:false,lag:4},normal:{name:'Normal',smart:false,lag:2},hard:{name:'Hard',smart:true,lag:2},vhard:{name:'Very hard',smart:true,lag:0}};
@@ -286,7 +300,8 @@ const G=(()=>{
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='unseen-v1',ORD=['1st','2nd','3rd','4th','5th'],SH=['●','▲','■','◆','★'];
+// v2: numbers changed colour, so a v1 save would deal two pieces of one colour
+const KEY='unseen-v2',ORD=['1st','2nd','3rd','4th','5th'],SH=['●','▲','■','◆','★'];
 // T3: the 3D table once it has loaded; ev: what just happened, so the table can animate it
 let S=null,tm=0,busy=false,T3=null,ev=null,padSeen=new Set(),padFor='',padInView=false;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
@@ -296,7 +311,7 @@ let NET=null;
 const myId=lsGet('unseen-id')||(()=>{const v=Math.random().toString(36).slice(2,12);lsSet('unseen-id',v);return v})();
 const clean=t=>String(t??'').replace(/[<>&"'`\s]+/g,' ').trim().slice(0,12)||'Player';
 const myName=()=>clean(lsGet('unseen-name')||'Player');
-const save=()=>NET?lsSet('unseen-room',{code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
+const save=()=>NET?lsSet('unseen-room',{v:2,code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
 const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,simple:false,piles:true,...lsGet('unseen-prefs')};
 // dock: the pad sits under the table instead of behind the Pad button
 // simple: the flat table (piles with counts, face-up row, your rack, the pad) instead of the 3D one; the 3D table waits in T3off
@@ -319,7 +334,13 @@ function unlock(){
   if(ac.state!=='running')ac.resume().catch(()=>{});
 }
 ['pointerdown','touchend','keydown'].forEach(t=>addEventListener(t,unlock));
-function snd(k,ms=0){if(!prefs.sound||!ac||!SND[k])return;const s=ac.createBufferSource();s.buffer=SND[k];s.connect(ac.destination);s.start(ac.currentTime+ms/1000)}
+function snd(k,ms=0,v=1){if(!prefs.sound||!ac||!SND[k])return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=SND[k];g.gain.value=v;s.connect(g).connect(ac.destination);s.start(ac.currentTime+ms/1000)}
+// a new deal: quiet clicks of pieces being mixed for 1.3 s (the 3D table stirs them for as long), then a slide per piece dealt
+function dealSounds(n){
+  const f=prefs.fast?.6:1;
+  for(let i=0;i<14;i++)snd('land',(i*93+Math.random()*60)*f,.3);
+  if(!T3)for(let i=0;i<n;i++)snd('slide',(1300+i*90)*f,.6);
+}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const pips=n=>'<i>'+'<b></b>'.repeat(G.dots(n))+'</i>';
 const lab=n=>`${G.CN[G.col(n)]} ${n}, ${G.dots(n)} dot${G.dots(n)>1?'s':''}`;
@@ -349,7 +370,7 @@ function draw(){
   const canFlip=mine()&&S.ph==='reveal';
   $('#piles').innerHTML=[0,1,2,3,4].map(c=>{const k=S.sup.filter(n=>G.col(n)===c).length;return `<button class="tl bk pile k${c}${k?'':' zero'}" data-a="flip" data-n="${c}" ${canFlip&&k?'':'disabled'} aria-label="Flip a ${G.CN[c]} tile, ${k} left">${k}</button>`}).join('');
   const canPick=mine()&&S.ph==='clue';
-  $('#pool').innerHTML=S.pool.map(n=>tile(n,(n===S.sel?'on ':'')+(n===last?'new':''),`data-a="pick" data-n="${n}" ${canPick?'':'disabled'}`)).join('')||'<span class="lbl">None left</span>';
+  $('#pool').innerHTML=S.pool.map(n=>tile(n,(S.pool.length>6?'sm ':'')+(n===S.sel?'on ':'')+(n===last?'new':''),`data-a="pick" data-n="${n}" ${canPick?'':'disabled'}`)).join('')||'<span class="lbl">None left</span>';
   // in a room the log names everyone; your own lines read as "you" on your phone
   const nm=P.name,yours=t=>!NET?t:t.startsWith(nm+': ')?t.slice(nm.length+2).replace(/\btheir\b/,'your'):t.startsWith(nm+' flipped ')?'You'+t.slice(nm.length):t;
   $('#talk').innerHTML=S.log.slice(-4).map(t=>`<span>${esc(yours(t))}</span>`).join('');
@@ -371,13 +392,14 @@ function draw(){
   $('#padn').hidden=show||!fresh.length;
   $('#padn').textContent=fresh.length;
   let h=[0,1,2,3,4].map(c=>`<div class="hd k${c}">${prefs.cb?SH[c]+' ':''}${G.CN[c]}<br>${ORD[cs.indexOf(c)]}</div>`).join('');
+  const oc=[0,1,2,3,4].map(G.ofCol);
   for(let k=0;k<12;k++)for(let c=0;c<5;c++){
-    const n=5*k+c+1,sn=seen.has(n),m=sn?'seen':S.marks[n]||'',f=show?fresh.indexOf(n):-1;
+    const n=oc[c][k],sn=seen.has(n),m=sn?'seen':S.marks[n]||'',f=show?fresh.indexOf(n):-1;
     h+=`<button class="cell k${c} ${m}${f<0?'':` fresh" style="--d:${150+Math.min(f,8)*150}ms`}" data-a="mark" data-n="${n}" ${sn?'disabled':''} aria-label="${n}, ${G.dots(n)} dots${m==='seen'?', on the table':m==='x'?', crossed out':m==='o'?', circled':''}">${n}${pips(n)}</button>`;
   }
   $('#grid').innerHTML=h;
   let m,b='';
-  if(over){m=resultText();b='<button class="gold" data-a="new">New game</button>'}
+  if(over){m=resultText();b='<button data-a="results">Results</button><button class="gold" data-a="new">New game</button>'}
   else if(P.out)m='You are out. The others play on.';
   else if(!mine())m=`${S.pl[S.turn].name} is playing…`;
   else if(S.ph==='reveal')m=T3?'Your turn: tap a face-down piece to flip it.':'Your turn: flip a tile from any pile.';
@@ -389,6 +411,12 @@ function draw(){
   $('#btns').innerHTML=b;
   if(T3)T3.update(S,ev,{sel:S.sel,canPick,aim,over,guess:P.t.map(n=>circled(G.col(n)))});
   if(ev){
+    if(ev.deal){
+      // the flat table: the pieces drop in one at a time after the mixing sound
+      const el=[...document.querySelectorAll('#opp .tl,#rack .slot,#pool .tl')];
+      if(!T3)el.forEach((e,i)=>{e.classList.add('dl');e.style.setProperty('--d',(1300+i*90)*(prefs.fast?.6:1)+'ms')});
+      dealSounds(el.length);
+    }
     // the answer sounds once the asked piece has landed
     if(!T3&&ev.flip!=null)snd('flip');
     if(ev.ans!=null)snd(ev.ty==='c'?(ev.ans?'yes':'no'):'ask',(T3?T3.pending():0)+80);
@@ -554,7 +582,7 @@ function deal(){
   S.pl.forEach((p,i)=>{if(i>=hum){p.name=bn[i-hum];return}const b=NET.players[i].name;let n=b,k=2;while(S.pl.slice(0,i).some(q=>q.name===n))n=b.slice(0,9)+' '+k++;p.name=n;p.human=true});
   NET.seats=Object.fromEntries(NET.players.map((p,i)=>[p.id,i]));
   say(`New deal. ${S.pl[0].name} goes first.`);
-  $('#ov').hidden=true;busy=false;commit();
+  ev={deal:true};$('#ov').hidden=true;busy=false;commit();
 }
 function onNet(m){
   if(!m||m.f===myId||(m.to&&m.to!==myId))return;
@@ -608,8 +636,11 @@ function prefsForm(){
   const st=stats(),o=(k,t,s)=>`<label class="opt"><input type="checkbox" name="${k}" ${prefs[k]?'checked':''}><span>${t}<small>${s}</small></span></label>`;
   ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('simple','Simple view','A flat table with your pad, no 3D: everything at a glance.')}${o('piles','Colour piles','Face-down pieces in five piles by colour, easy to tap. Off: one mixed heap.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
 }
+// the results table: the winner on top, then everyone's five and how many questions they asked
 function resultCard(){
-  ov(`<h2>${S.over.w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p><div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
+  const w=S.over.w,rows=S.pl.map((P,i)=>({P,i,r:i===w?'Winner':P.out||w<0&&!NET&&i===0?'Out':''})).sort((a,b)=>(b.i===w)-(a.i===w));
+  const tb=`<table class="res"><thead><tr><th>Player</th><th>Their five</th><th>Asked</th></tr></thead><tbody>${rows.map(({P,i,r})=>`<tr${i===w?' class="win"':''}><td><b>${esc(P.name)}</b>${NET&&i===0?' (you)':''}${r?`<br><small>${r}</small>`:''}</td><td><span class="row">${P.t.map(n=>chip(n)).join('')}</span></td><td>${P.sort.length+P.cmp.length}</td></tr>`).join('')}</tbody></table>`;
+  ov(`<h2>${w===0?'You got all five':'Game over'}</h2><p>${esc(resultText())}</p>${tb}<div class="acts"><button type="button" class="ghost" data-a="close">See the table</button><button type="button" class="go" data-a="new">New game</button></div>`);
 }
 
 const act={
@@ -625,6 +656,7 @@ const act={
   erase(_,b){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to erase';return}S.marks={};commit()},
   pass(){if(mine()&&S.ph==='idle')play({a:'pass'})},
   know(){guessForm()},
+  results(){if(S.over)resultCard()},
   new(){newForm()},
   close(){closeOv()},
   host(){enter(newCode(),true)},
@@ -644,7 +676,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='fNew'){
     const d=new FormData(f);
     clearTimeout(tm);S=G.newGame(+d.get('b'),d.get('l'));say('New deal. You go first.');
-    $('#ov').hidden=true;busy=false;commit();
+    ev={deal:true};$('#ov').hidden=true;busy=false;commit();
   }
   if(f.id==='fGuess'){
     const P=me(),g=P.t.map((_,i)=>Number(f.querySelector('#g'+i).value.trim()||NaN));
@@ -733,7 +765,7 @@ function start(d){
   // a join link (?room=CODE), or a room this phone was in until the page reloaded (iOS reloads pages left in the background)
   const q=new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5),R=lsGet('unseen-room');
   if(q)try{history.replaceState(null,'',location.pathname)}catch(e){}
-  if(R&&Date.now()-R.at<3*3600e3&&R.S?.pl&&(!q||q===R.code))return enter(R.code,R.host,R);
+  if(R&&R.v===2&&Date.now()-R.at<3*3600e3&&R.S?.pl&&(!q||q===R.code))return enter(R.code,R.host,R);
   try{localStorage.removeItem('unseen-room')}catch(e){}
   if(q)return joinForm(q);
   if(S.over)resultCard();else runBots();

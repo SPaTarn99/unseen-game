@@ -278,24 +278,43 @@ export async function mountTable(box, G, on) {
   let speed = 1, raf = 0;
   const tws = new Map();
   function setPose(pc, ps) { pc.g.position.copy(ps.p); pc.g.quaternion.copy(ps.q); pc.g.scale.setScalar(ps.s); }
-  function tweenTo(pc, ps, delay) {
+  // extra.mix: a new deal, where the piece is stirred round the middle until its turn comes (see deal)
+  function tweenTo(pc, ps, delay, extra) {
     const dur = reduce.matches ? 0 : 560 * speed;
     if (!dur) { tws.delete(pc.n); setPose(pc, ps); return; }
-    const now = performance.now(), d = pc.g.position.distanceTo(ps.p);
-    tws.set(pc.n, {pc, ps, p0: pc.g.position.clone(), q0: pc.g.quaternion.clone(), s0: pc.g.scale.x, t0: now + delay * speed, dur, arc: pc.zone === 'heap' && ps.zone === 'heap' ? 0 : Math.min(2.6, 0.4 + d * 0.3), from: pc.zone, started: false});
+    tws.set(pc.n, {pc, ps, t0: performance.now() + delay * speed, dur, from: pc.zone, started: false, ...extra});
   }
   const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  // face down, circling the middle and slowing to a stop, as hands mixing the pieces would
+  function stir(pc, m, now) {
+    const u = Math.min(1, (now - m.t0) / m.dur), a = m.a + m.w * (1 - (1 - u) * (1 - u));
+    setPose(pc, lying(m.r * HRX * Math.cos(a), m.y, HZ + m.r * HRZ * Math.sin(a), m.yaw + a, false, HS));
+  }
   function step(now) {
     for (const [n, t] of tws) {
-      if (now < t.t0) continue;
-      if (!t.started) { t.started = true; if (t.from === 'heap' && t.ps.zone !== 'heap') on.sound('flip'); else if (t.ps.zone === 'clue' && t.from !== 'clue') on.sound('slide'); }
+      if (now < t.t0) { if (t.mix) stir(t.pc, t.mix, now); continue; }
+      if (!t.started) {
+        // start from wherever the piece is now, so a piece moved while it waited doesn't jump
+        t.started = true; t.p0 = t.pc.g.position.clone(); t.q0 = t.pc.g.quaternion.clone(); t.s0 = t.pc.g.scale.x;
+        t.arc = t.ps.zone === 'heap' && (t.from === 'heap' || t.mix) ? 0 : Math.min(2.6, 0.4 + t.p0.distanceTo(t.ps.p) * 0.3);
+        if (t.mix) { if (t.ps.zone !== 'heap') on.sound(t.ps.zone === 'pool' ? 'flip' : 'slide'); }
+        else if (t.from === 'heap' && t.ps.zone !== 'heap') on.sound('flip'); else if (t.ps.zone === 'clue' && t.from !== 'clue') on.sound('slide');
+      }
       const u = Math.min(1, (now - t.t0) / t.dur), e = ease(u), g = t.pc.g;
       g.position.lerpVectors(t.p0, t.ps.p, e);
       g.position.y += Math.sin(Math.PI * e) * t.arc;
       g.quaternion.slerpQuaternions(t.q0, t.ps.q, e);
       g.scale.setScalar(t.s0 + (t.ps.s - t.s0) * e);
-      if (u >= 1) { tws.delete(n); if (t.from === 'heap' && t.ps.zone !== 'heap' || t.ps.zone === 'clue' && t.from !== 'clue') on.sound('land'); }
+      if (u >= 1) { tws.delete(n); if (t.mix ? t.ps.zone === 'pool' : t.from === 'heap' && t.ps.zone !== 'heap' || t.ps.zone === 'clue' && t.from !== 'clue') on.sound('land'); }
     }
+  }
+  // a new deal: every piece is stirred face down in the middle, then dealt round the table one at a time
+  // (your piece first in each round), five turn face up and the rest go to their piles. A tap skips it.
+  const MIX = 1300, GAP = 110;
+  function dealMove(S, pc, ps, k, t0) {
+    const n = pc.n, N = S.pl.length, r = rng(n + 61), p = S.pl.findIndex(P => P.t.includes(n)), j = S.pool.indexOf(n), end = MIX + 5 * N * GAP;
+    const delay = p >= 0 ? MIX + (S.pl[p].t.indexOf(n) * N + p) * GAP : j >= 0 ? end + j * 160 : end + 800 + r() * 300;
+    tweenTo(pc, ps, delay, {mix: {t0, dur: MIX * speed, r: 0.8 * Math.sqrt(r()), a: r() * 6.283, w: (r() < 0.5 ? -1 : 1) * (2 + 3 * r()), y: PD * HS * (0.5 + k % 3), yaw: r() * 6.283}});
   }
   function frame(now) {
     raf = 0;
@@ -383,6 +402,8 @@ export async function mountTable(box, G, on) {
       if (fresh) { seed = sd; tws.clear(); labs.innerHTML = ''; box.querySelectorAll('.t3say').forEach(b => b.remove()); pour(S.sup); }
       S0 = S; ui0 = ui;
       const L = layout(S, ui), lag = ev && ev.flip != null && ev.ask != null ? 820 : ev && ev.ask != null ? 350 : 0;
+      const dealing = fresh && ev && ev.deal && !reduce.matches, t0 = performance.now();
+      let k = 0;
       for (const [n, ps] of L) {
         const pc = piece(n);
         const hl = ps.zone === 'pool' && n === ui.sel ? 0.35 : ps.zone === 'pool' && ui.canPick ? 0.1 : ps.zone === 'rack' && ui.aim && S.pl[0].t.includes(n) ? 0.14 : 0;
@@ -390,7 +411,8 @@ export async function mountTable(box, G, on) {
         pc.mark.visible = !!ps.mark;
         if (ps.mark) pc.mark.material = markMat[ps.mark === 'yes' ? 1 : 0];
         const same = pc.zone === ps.zone && pc.g.position.distanceTo(ps.p) < 1e-3 && pc.g.quaternion.angleTo(ps.q) < 1e-3 && Math.abs(pc.g.scale.x - ps.s) < 1e-3;
-        if (pc.fresh || fresh) { tws.delete(n); setPose(pc, ps); }
+        if (dealing) dealMove(S, pc, ps, k++, t0);
+        else if (pc.fresh || fresh) { tws.delete(n); setPose(pc, ps); }
         else if (!same) tweenTo(pc, ps, ev && n === ev.flip ? 0 : lag);
         pc.zone = ps.zone; pc.fresh = false;
       }
