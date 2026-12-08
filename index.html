@@ -166,6 +166,7 @@ body.td .talk span:nth-last-child(n+3){display:none}
 .opt{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:800}
 .opt input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}
 .opt small{display:block;font-weight:500;color:#5b4a3d}
+.opt+.acts{margin-top:12px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px;text-align:center}
 .stats b{display:block;font:600 26px/1.1 Fredoka,system-ui,sans-serif}
 .stats span{font-size:13px;color:#5b4a3d}
@@ -352,6 +353,14 @@ const G=(()=>{
     }
     return out;
   }
+  // daily results {date:{ok,…}}: solved days in a row up to today t (or yesterday, if today isn't played yet), and the longest such run
+  function streaks(h,t){
+    const step=(d,k)=>{const x=new Date(d+'T12:00Z');x.setUTCDate(x.getUTCDate()+k);return x.toISOString().slice(0,10)};
+    let d=h[t]?t:step(t,-1),now=0,best=0,run=0,prev=null;
+    while(h[d]?.ok){now++;d=step(d,-1)}
+    for(const k of Object.keys(h).sort()){run=h[k].ok?(prev&&step(prev,1)===k?run+1:1):0;prev=h[k].ok?k:null;best=Math.max(best,run)}
+    return {now,best};
+  }
   // a dealer that deals the same for the same text, so the daily puzzle is one deal for everyone (mulberry32)
   function rng(t){let a=0;for(const ch of t)a=Math.imul(a^ch.charCodeAt(0),2654435761)>>>0;return()=>{a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296}}
   // a rival calls once it is sure and its level's delay has passed
@@ -364,7 +373,7 @@ const G=(()=>{
     }
     return -1;
   }
-  return {CN,col,dots,ofCol,LV,newGame,seen,solve,reveal,clue,next,botTurn,checkCalls,bestAsk,trace,rng};
+  return {CN,col,dots,ofCol,LV,newGame,seen,solve,reveal,clue,next,botTurn,checkCalls,bestAsk,trace,rng,streaks};
 })();
 </script>
 
@@ -382,7 +391,7 @@ let NET=null;
 const myId=lsGet('unseen-id')||(()=>{const v=Math.random().toString(36).slice(2,12);lsSet('unseen-id',v);return v})();
 const clean=t=>String(t??'').replace(/[<>&"'`\s]+/g,' ').trim().slice(0,12)||'Player';
 const myName=()=>clean(lsGet('unseen-name')||'Player');
-const save=()=>NET?lsSet('unseen-room',{v:2,code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
+const save=()=>NET?lsSet('unseen-room',{v:2,code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,hint:NET.hint,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
 const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,simple:false,piles:true,...lsGet('unseen-prefs')};
 // dock: the pad sits under the table instead of behind the Pad button
 // simple: the flat table (piles with counts, face-up row, your rack, the pad) instead of the 3D one; the 3D table waits in T3off
@@ -398,6 +407,10 @@ const stats=()=>({played:0,won:0,best:null,...lsGet('unseen-stats')});
 // the daily puzzle: one deal per local date; the share text links to the public copy even when played in the Claude artifact
 const today=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
 const SITE='https://spatarn99.github.io/unseen-game/';
+// daily results by date, first go only: {'2026-12-08':{ok,turns,hints}}; the first build kept just one day in unseen-daily
+const days=()=>{const h=lsGet('unseen-days')||{},o=lsGet('unseen-daily');if(o?.d&&!h[o.d])h[o.d]={ok:o.ok,turns:o.turns,hints:o.hints};return h};
+const streak=()=>G.streaks(days(),today());
+const dayName=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 
 // sounds go through Web Audio; iOS only lets it start inside a tap
 const AC=window.AudioContext||window.webkitAudioContext,SND={};
@@ -429,7 +442,7 @@ function say(t){S.log.push(t);if(S.log.length>80)S.log.shift()}
 function resultText(){
   const w=S.over.w,t=me().t.join(' · ');
   const h=S.hints?` with ${S.hints} hint${S.hints>1?'s':''}`:'';
-  if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`${S.daily?"Today's puzzle solved":'Solved'} in ${S.mt} turns${h}. Your five: ${t}.`;
+  if(w===0)return S.pl.length>1?`You called it first and won! Your five: ${t}.`:`${S.daily?"Today's puzzle solved":'Solved'} in ${S.mt} turns${h}. Your five: ${t}.${S.daily&&S.daily===today()?` Daily streak: ${streak().now}.`:''}`;
   if(w<0)return NET?`No one called it right. Your five were ${t}.`:`Wrong call, so you are out. Your five were ${t}.`;
   return `${S.pl[w].name} called their five first. Yours were ${t}.`;
 }
@@ -479,7 +492,7 @@ function draw(){
   else if(!mine())m=`${S.pl[S.turn].name} is playing…`;
   else if(S.ph==='reveal')m=T3?'Your turn: tap a face-down piece to flip it.':'Your turn: flip a tile from any pile.';
   else if(S.ph==='idle'){m='No tiles left to flip or ask about.';b='<button data-a="pass">Pass</button>'}
-  else if(S.sel==null){m=T3?'Tap a face-up piece to ask about it.':'Pick a face-up tile to ask about.';b='<button class="ghost" data-a="best">Best question?</button>'}
+  else if(S.sel==null){m=T3?'Tap a face-up piece to ask about it.':'Pick a face-up tile to ask about.';if(!S.nohint)b='<button class="ghost" data-a="best">Best question?</button>'}
   else if(S.mode==='c'){m=T3?`Tap one of your pieces to compare with ${S.sel}.`:`Tap your hidden tile to compare with ${S.sel}.`;b='<button class="ghost" data-a="back">Back</button>'}
   else{m=`Ask about ${S.sel}:`;b='<button class="gold" data-a="sort">Where does it sort?</button><button data-a="cmp">Same dots as…</button>'}
   $('#msg').textContent=m;
@@ -516,7 +529,7 @@ function record(){
   if(S.over.w===0){st.won++;if(S.pl.length===1&&(st.best==null||S.mt<st.best))st.best=S.mt}
   lsSet('unseen-stats',st);
   // only the first go at a day's puzzle counts
-  if(S.daily&&lsGet('unseen-daily')?.d!==S.daily)lsSet('unseen-daily',{d:S.daily,ok:S.over.w===0,turns:S.mt,hints:S.hints||0});
+  if(S.daily){const h=days();if(!h[S.daily]){h[S.daily]={ok:S.over.w===0,turns:S.mt,hints:S.hints||0};lsSet('unseen-days',h)}}
   snd(S.over.w===0?'win':'lose',T3?700:0);
 }
 // on the 3D table, let your rack turn round before the result card covers it
@@ -584,9 +597,9 @@ function ov(h){if(RP){clearInterval(RP.tm);RP=null}const o=$('#ov');o.innerHTML=
 function closeOv(){if(RP){clearInterval(RP.tm);RP=null}$('#ov').hidden=true;busy=false;runBots()}
 function newForm(){
   if(NET&&!NET.seats)return lobbyCard();
-  if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
-  const nb=S?S.pl.length-1:2,lv=S?S.level:'normal',dd=lsGet('unseen-daily'),done=dd?.d===today();
-  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Daily puzzle</h2><p>One deal a day, the same on every phone. Play it alone, then compare your turns with friends.${done?` <b>Today: ${dd.ok?`solved in ${dd.turns} turns`:'wrong call'}.</b>`:''}</p><div class="acts"><button type="button" class="go" data-a="daily">${done?'Play it again':"Play today's puzzle"}</button></div><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code. The host can fill empty seats with computer players.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
+  if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p>${NET.host?hintOpt('rhint'):''}<div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
+  const nb=S?S.pl.length-1:2,lv=S?S.level:'normal',dd=days()[today()],sk=streak().now;
+  ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Daily puzzle</h2><p>One deal a day, the same on every phone. Play it alone, then compare your turns with friends.${dd?` <b>Today: ${dd.ok?`solved in ${dd.turns} turns`:'wrong call'}.</b>`:''}${sk?` <b>Streak: ${sk} day${sk>1?'s':''}.</b>`:''}</p><div class="acts"><button type="button" class="ghost" data-a="days">History</button><button type="button" class="go" data-a="daily">${dd?'Play it again':"Play today's puzzle"}</button></div><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code. The host can fill empty seats with computer players.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
 }
 
 // ---- online rooms: the host's phone runs the game; friends' phones send their moves and show what the host sends back
@@ -595,8 +608,10 @@ const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>'ABCDE
 function joinForm(code){
   ov(`<h2>Join a room</h2><form id="fJoin"><label class="nm">Room code<input class="code" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}"></label><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label><p class="err" id="jErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Join</button></div></form>`);
 }
+// the host decides whether everyone in the room gets the Best question button (S.nohint, sent with the table)
+const hintOpt=k=>`<label class="opt"><input type="checkbox" name="${k}" ${NET.hint?'checked':''}><span>Best question hint<small>Everyone can ask for the question a Very hard rival would ask.</small></span></label>`;
 function lobbyCard(){
-  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label>${NET.host?`<fieldset><legend>Computer players</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="nb" value="${v}" ${v===NET.bots?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="lv" value="${v}" ${v===NET.level?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset>`:''}<div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
+  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label>${NET.host?`<fieldset><legend>Computer players</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="nb" value="${v}" ${v===NET.bots?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="lv" value="${v}" ${v===NET.level?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset>${hintOpt('hint')}`:'<p class="lbl" id="nhint"></p>'}<div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
   lobbyList();
 }
 // refresh the open room card in place, so typing a name isn't interrupted
@@ -605,13 +620,14 @@ function lobbyList(){
   const hum=NET.players.length,nb=Math.min(NET.bots,4-hum);
   $('#who').innerHTML=NET.players.map(p=>`<li>${esc(p.name)}${p.id===myId?' (you)':''}</li>`).join('')+`<li>Computer (${G.LV[NET.level].name.toLowerCase()})</li>`.repeat(nb);
   $('#nst').textContent=NET.st==='online'?(NET.host?`${hum+nb} of 4 players`:''):'Connecting…';
+  if($('#nhint'))$('#nhint').textContent=`Best question hint: ${NET.hint?'on':'off'}`;
   // computer players only take the seats friends haven't
   document.querySelectorAll('#fRoom input[name=nb]').forEach(i=>{i.disabled=+i.value>4-hum});
   if($('#dealB'))$('#dealB').disabled=hum+nb<2||NET.st!=='online';
 }
 async function enter(code,host,R){
   leave();
-  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,bots:R?.bots||0,level:G.LV[R?.level]?R.level:'normal',st:'connecting',sent:''};
+  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,bots:R?.bots||0,level:G.LV[R?.level]?R.level:'normal',hint:R?.hint??true,st:'connecting',sent:''};
   if(R)S=R.S;
   save();
   if(!NET.seats)lobbyCard();else draw();
@@ -642,7 +658,7 @@ function hello(){
   NET.heard=false;NET.R.send({t:'join',f:myId,name:myName()});
   clearTimeout(NET.wt);NET.wt=setTimeout(()=>{if(NET&&!NET.host&&!NET.heard)NET.R.next()},6000);
 }
-const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players,bots:NET.bots,level:NET.level});
+const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players,bots:NET.bots,level:NET.level,hint:NET.hint});
 // the host sends the table after every change (log trimmed, its own pad and choices left out)
 function share(force){
   if(!NET?.host||!NET.seats||!NET.R)return;
@@ -654,7 +670,7 @@ function deal(){
   const hum=NET.players.length,nb=Math.min(NET.bots,4-hum);
   if(hum+nb<2)return;
   // friends take the first seats, computer players the rest
-  S=G.newGame(hum+nb-1,NET.level);
+  S=G.newGame(hum+nb-1,NET.level);S.nohint=!NET.hint;
   const bn=['Nok','Tam','Ploy','Mai'].filter(n=>!NET.players.some(p=>p.name===n));
   // names must differ, since the log goes by name
   S.pl.forEach((p,i)=>{if(i>=hum){p.name=bn[i-hum];return}const b=NET.players[i].name;let n=b,k=2;while(S.pl.slice(0,i).some(q=>q.name===n))n=b.slice(0,9)+' '+k++;p.name=n;p.human=true});
@@ -680,7 +696,7 @@ function onNet(m){
     return;
   }
   if(m.t==='lobby'||m.t==='state'||m.t==='full')NET.heard=true;
-  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));NET.bots=Math.min(3,Math.max(0,m.bots|0));NET.level=G.LV[m.level]?m.level:'normal';lobbyList()}
+  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));NET.bots=Math.min(3,Math.max(0,m.bots|0));NET.level=G.LV[m.level]?m.level:'normal';NET.hint=m.hint!==false;lobbyList()}
   if(m.t==='state')onState(m);
   if(m.t==='full'){leave();ov(`<h2>Can't join</h2><p>That room is full, or its game has already started.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
   if(m.t==='bye'){leave();ov(`<h2>Room closed</h2><p>The host closed the room.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
@@ -787,10 +803,15 @@ function rpPlay(on){
   $('#rpp').textContent=on?'Pause':'Play';
 }
 
+// every daily puzzle played on this phone, newest first, with the streak (solved days in a row)
+function daysCard(){
+  const h=days(),ds=Object.keys(h).sort().reverse(),won=ds.filter(d=>h[d].ok),t=won.map(d=>h[d].turns),k=G.streaks(h,today());
+  ov(`<h2>Daily puzzles</h2><div class="stats"><div><b>${k.now}</b><span>day streak</span></div><div><b>${k.best}</b><span>longest streak</span></div><div><b>${t.length?Math.min(...t):'–'}</b><span>best turns</span></div></div><p>${ds.length} played, ${won.length} solved${t.length?`, ${(t.reduce((a,b)=>a+b,0)/t.length).toFixed(1)} turns on average`:''}. A streak counts solved days in a row; a missed day or a wrong call starts it again.</p>${ds.length?`<table class="res"><thead><tr><th>Day</th><th>Result</th><th>Hints</th></tr></thead><tbody>${ds.map(d=>`<tr${d===today()?' class="win"':''}><td>${dayName(d)}</td><td>${h[d].ok?`${h[d].turns} turns`:'Wrong call'}</td><td>${h[d].hints||''}</td></tr>`).join('')}</tbody></table>`:''}<div class="acts"><button type="button" class="ghost" data-a="new">Back</button><button type="button" class="go" data-a="close">Done</button></div>`);
+}
 // the question the Very hard rival would ask in your place, and why: its answers split the sets still fitting most evenly
 let hintAsk=null;
 function bestCard(){
-  if(!mine()||S.ph!=='clue')return;
+  if(!mine()||S.ph!=='clue'||S.nohint)return;
   const b=G.bestAsk(S,0);if(!b)return;
   if(b.of===1)return ov(`<h2>Best move</h2><p>Only one set of five fits what you know. Call your five!</p><div class="acts"><button type="button" class="ghost" data-a="close">Not now</button><button type="button" class="go" data-a="know">Call your five</button></div>`);
   if(S.hintNo!==S.no){S.hints=(S.hints||0)+1;S.hintNo=S.no;save()} // one hint per turn, however often it is opened
@@ -816,6 +837,7 @@ const act={
   rpgo(d){if(!RP)return;rpPlay(false);const k=Math.max(0,Math.min(RP.tr.length-1,RP.k+d));if(k!==RP.k)rpShow(k,d>0)},
   rpplay(){if(RP)rpPlay(!RP.tm)},
   best(){bestCard()},
+  days(){daysCard()},
   useb(){const a=hintAsk;hintAsk=null;closeOv();if(a&&mine()&&S.ph==='clue'&&S.pool.includes(a[0]))play({a:'ask',n:a[0],ty:a[1],i:a[2]})},
   daily(){
     const d=today();
@@ -823,7 +845,7 @@ const act={
     ev={deal:true};$('#ov').hidden=true;busy=false;commit();
   },
   dshare(_,b){
-    const h=S.hints||0,t=S.over.w===0?`Unseen daily ${S.daily}: I found my five in ${S.mt} turns${h?` (${h} hint${h>1?'s':''})`:''}.`:`Unseen daily ${S.daily}: wrong call after ${S.mt} turns.`;
+    const h=S.hints||0,k=S.daily===today()?streak().now:0,t=(S.over.w===0?`Unseen daily ${S.daily}: I found my five in ${S.mt} turns${h?` (${h} hint${h>1?'s':''})`:''}.`:`Unseen daily ${S.daily}: wrong call after ${S.mt} turns.`)+(k>1?` Streak: ${k} days.`:'');
     if(navigator.share)navigator.share({title:'Unseen',text:t,url:SITE}).catch(()=>{});
     else navigator.clipboard?.writeText(t+' '+SITE).then(()=>{b.textContent='Copied'},()=>{});
   },
@@ -870,7 +892,8 @@ document.addEventListener('input',e=>{if(e.target.id==='rpr'&&RP){rpPlay(false);
 document.addEventListener('change',e=>{
   const i=e.target;
   // a new name in the room card goes to the others straight away
-  if(i.form?.id==='fRoom'&&NET?.host&&(i.name==='nb'||i.name==='lv')){if(i.name==='nb')NET.bots=+i.value;else NET.level=i.value;save();sendLobby();lobbyList()}
+  if(i.form?.id==='fRoom'&&NET?.host&&(i.name==='nb'||i.name==='lv'||i.name==='hint')){if(i.name==='nb')NET.bots=+i.value;else if(i.name==='lv')NET.level=i.value;else NET.hint=i.checked;save();sendLobby();lobbyList()}
+  if(i.name==='rhint'&&NET?.host&&S){NET.hint=i.checked;S.nohint=!NET.hint;commit();return}
   if(i.form?.id==='fRoom'&&i.name==='pname'&&NET){setName(i.value);if(NET.host){NET.players[0].name=myName();sendLobby()}else hello()}
   if(i.form?.id!=='fPrefs')return;
   prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();if(!prefs.simple&&!T3)mount3d();draw();
