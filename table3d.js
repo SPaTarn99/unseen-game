@@ -396,7 +396,7 @@ export async function mountTable(box, G, on) {
   return {
     // ev: what just happened ({flip, ask}), so the flipped piece moves first and the asked one after it
     update(S, ev, ui) {
-      const sd = S.pl.map(p => p.t.join()).join('|').split('').reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+      const sd = (S.pl.map(p => p.t.join()).join('|') + S.at).split('').reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
       const fresh = sd !== seed;
       if (S.pl.length !== N) placeSeats(S.pl.length);
       if (fresh) { seed = sd; tws.clear(); labs.innerHTML = ''; box.querySelectorAll('.t3say').forEach(b => b.remove()); pour(S.sup); }

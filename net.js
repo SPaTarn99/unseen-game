@@ -16,6 +16,19 @@ function packet(type, body) {
   return u;
 }
 
+// split received bytes into whole MQTT packets ({type, flags, body}); rest is the start of a packet still arriving
+export function frames(buf) {
+  const out = [];
+  for (;;) {
+    let len = 0, mul = 1, i = 1;
+    for (;; i++) { if (i >= buf.length) return {out, rest: buf}; len += (buf[i] & 127) * mul; mul *= 128; if (!(buf[i] & 128)) break; }
+    const end = i + 1 + len;
+    if (buf.length < end) return {out, rest: buf};
+    out.push({type: buf[0] >> 4, flags: buf[0] & 15, body: buf.subarray(i + 1, end)});
+    buf = buf.subarray(end);
+  }
+}
+
 // the room code makes both the topic and the key; PBKDF2 makes guessing codes from the topic slow
 async function keys(code) {
   const base = await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveBits']);
@@ -60,14 +73,10 @@ export async function openRoom(code, on) {
 
   function read(chunk) {
     const b = new Uint8Array(buf.length + chunk.length);
-    b.set(buf); b.set(chunk, buf.length); buf = b;
-    for (;;) {
-      let len = 0, mul = 1, i = 1;
-      for (;; i++) { if (i >= buf.length) return; len += (buf[i] & 127) * mul; mul *= 128; if (!(buf[i] & 128)) break; }
-      const end = i + 1 + len;
-      if (buf.length < end) return;
-      const type = buf[0] >> 4, body = buf.subarray(i + 1, end), flags = buf[0] & 15;
-      buf = buf.slice(end);
+    b.set(buf); b.set(chunk, buf.length);
+    const {out, rest} = frames(b);
+    buf = rest;
+    for (const {type, flags, body} of out) {
       if (type === 2) {
         if (body[1] !== 0) { ws.close(); return; }
         ws.send(packet(0x82, [0, 1, ...str(topic), 0])); // subscribe, QoS 0
@@ -96,7 +105,6 @@ export async function openRoom(code, on) {
   connect();
 
   return {
-    get online() { return ready; },
     send(obj) {
       tx = tx.then(async () => {
         const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -112,7 +120,6 @@ export async function openRoom(code, on) {
       closed = true; clearTimeout(timer); clearInterval(ping);
       if (ws && ws.readyState === 1) ws.send(new Uint8Array([0xe0, 0]));
       ws?.close(); ws = null;
-    },
-    broker: () => BROKERS[bi]
+    }
   };
 }
