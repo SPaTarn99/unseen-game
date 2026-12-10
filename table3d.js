@@ -44,7 +44,7 @@ export async function mountTable(box, G, on) {
   box.append(labs);
 
   const scene = new THREE.Scene();
-  const BG = '#2c1c12'; // dark walnut, the same as the page around the table
+  const BG = '#1d2552'; // night indigo, the same as the page around the table
   scene.background = new THREE.Color(BG);
   scene.fog = new THREE.Fog(BG, 30, 60);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;

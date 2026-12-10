@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Unseen">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#2c1c12">
+<meta name="theme-color" content="#1d2552">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
@@ -22,11 +22,11 @@
 /* VOICE occasion: a quiet solo game at a table
    IDEA a light maple game table with glossy plastic pieces on walnut racks and a paper score pad
    PICTURE the table itself in 3D (table3d.js): rivals' racks, the face-down heap, your rack from behind
-   COLOUR light maple table in a dark walnut room, ivory pieces and paper, five piece colours, gold for your move
+   COLOUR light maple table in a night-indigo room (the Kor Sam lucky 7 card), ivory pieces and paper, five piece colours, gold for your move
    TYPE Fredoka for numerals and titles + Nunito for text
    LAYOUT phone: header, 3D table, sticky prompt, pad as a bottom sheet; wide: table left, pad right
    The flat table below the 3D one stays for screen readers and for phones without WebGL. */
-:root{color-scheme:dark;--wood:#2c1c12;--wood2:#4a3020;--bar:#1c120b;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
+:root{color-scheme:dark;--wood:#1d2552;--wood2:#2f3a78;--bar:#131938;--ivory:#fbf4e2;--edge:#cdb98a;--paper:#fffaf0;--ink:#2b1d15;--cream:#f2e4cc;--gold:#f2c14e;--k0:#cf3e2c;--k1:#a86f00;--k2:#2a8148;--k3:#2465c0;--k4:#7848bd}
 *{box-sizing:border-box;min-width:0;touch-action:manipulation}
 html,body{margin:0}
 body{background:var(--wood) radial-gradient(130% 60% at 50% 0%,var(--wood2),var(--wood) 70%) no-repeat;color:var(--cream);font:16px/1.5 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -98,6 +98,8 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .bar{position:sticky;bottom:0;z-index:5;background:var(--bar);box-shadow:0 -6px 16px #0005}
 .bar .in{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding-block:10px calc(10px + env(safe-area-inset-bottom,0px))}
 .bar p{margin:0;flex:1 1 14em;font-weight:800;color:var(--gold)}
+.clk{flex:none;min-width:44px;height:32px;padding:0 10px;border-radius:99px;display:inline-grid;place-items:center;font:600 18px/1 Fredoka,system-ui,sans-serif;background:#ffffff1f;color:var(--cream)}
+.clk.low{background:var(--k0);color:#fff}
 .rules{padding-block:16px 32px;color:#e8d6bb}
 .rules summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .rules li{margin-bottom:6px;max-width:70ch}
@@ -142,14 +144,14 @@ legend{font-weight:800;margin-bottom:6px;padding:0}
 .stage canvas{display:block;width:100%;height:100%;touch-action:manipulation}
 .t3labs{position:absolute;inset:0;pointer-events:none}
 .t3lab,.t3guess,.t3say{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap}
-.t3lab{font:800 14px/1 Nunito,system-ui,sans-serif;color:var(--cream);padding:5px 10px;border-radius:99px;background:#1c120bb3}
+.t3lab{font:800 14px/1 Nunito,system-ui,sans-serif;color:var(--cream);padding:5px 10px;border-radius:99px;background:#131938b3}
 .t3lab.now{background:var(--gold);color:#2b1a05}
 .t3guess{font:600 15px/1 Fredoka,system-ui,sans-serif;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--ink);box-shadow:0 2px 6px #0008}
 .t3say{transform:translate(-50%,-100%);width:max-content;max-width:190px;white-space:normal;text-align:center;font:800 14px/1.25 Nunito,system-ui,sans-serif;padding:7px 12px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 4px 12px #0008;animation:pop .2s ease-out}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-80%)}}
 @media(prefers-reduced-motion:reduce){.t3say{animation:none}}
 .padb,.padx{display:none}
-.padb{position:absolute;right:12px;bottom:12px;z-index:2;gap:6px;background:#1c120bd9;color:var(--ivory);box-shadow:inset 0 0 0 2px #f2e4cc40}
+.padb{position:absolute;right:12px;bottom:12px;z-index:2;gap:6px;background:#131938d9;color:var(--ivory);box-shadow:inset 0 0 0 2px #f2e4cc40}
 .padb b{margin-left:6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#2b1a05;font-size:13px;display:inline-grid;place-items:center}
 .padb b[hidden]{display:none}
 body.td .flat3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -251,7 +253,7 @@ h1 .eye{width:38px;height:31px;margin-right:8px;vertical-align:-2px}
     <div class="grid" id="grid"></div>
   </section>
 </main>
-<div class="bar"><div class="in"><p id="msg"></p><div class="row" id="btns"></div></div></div>
+<div class="bar"><div class="in"><span class="clk" id="clk" role="timer" hidden></span><p id="msg"></p><div class="row" id="btns"></div></div></div>
 <details class="rules">
   <summary>How to play</summary>
   <ul>
@@ -261,6 +263,7 @@ h1 .eye{width:38px;height:31px;margin-right:8px;vertical-align:-2px}
     <li>Use what you learn to cross numbers out on your pad. Circle the ones you think are yours.</li>
     <li>Press <b>I know my five</b> at any time. You get one chance: all five right wins, one mistake and you are out. The computer rivals call once they are sure: the harder the level, the sooner.</li>
     <li>With no rivals it is a solo puzzle: find your five in as few turns as you can.</li>
+    <li>In a room with friends the host can set a turn timer (20 seconds at first). When a player runs out of time, a piece is flipped for them if they haven't flipped one, and their turn ends without a question.</li>
   </ul>
 </details>
 <div id="ov" hidden></div>
@@ -397,7 +400,7 @@ let NET=null;
 const myId=lsGet('unseen-id')||(()=>{const v=Math.random().toString(36).slice(2,12);lsSet('unseen-id',v);return v})();
 const clean=t=>String(t??'').replace(/[<>&"'`\s]+/g,' ').trim().slice(0,12)||'Player';
 const myName=()=>clean(lsGet('unseen-name')||'Player');
-const save=()=>NET?lsSet('unseen-room',{v:2,code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,hint:NET.hint,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
+const save=()=>NET?lsSet('unseen-room',{v:2,code:NET.code,host:NET.host,players:NET.players,seats:NET.seats,bots:NET.bots,level:NET.level,hint:NET.hint,tsec:NET.tsec,S,at:Date.now()}):lsSet(KEY,S),load=()=>lsGet(KEY);
 const prefs={sound:true,fast:false,cb:false,hint:false,dock:false,simple:false,piles:true,...lsGet('unseen-prefs')};
 // dock: the pad sits under the table instead of behind the Pad button
 // simple: the flat table (piles with counts, face-up row, your rack, the pad) instead of the 3D one; the 3D table waits in T3off
@@ -573,6 +576,29 @@ function askBy(p,n,ty,i){
   say((you?'':who(p)+': ')+(ty==='s'?`${n} sorts ${a===0?`below all ${yr} tiles`:a===5?`above all ${yr} tiles`:`between ${yr} ${cn(a-1)} and ${cn(a)} tiles`}.`:`${n} vs ${yr} ${cn(i)} tile: ${a?'same':'different'} dots.`));
   endTurn(p);
 }
+// out of time in a room: flip for them if they haven't, and the turn ends without a question
+function timeUp(p){
+  if(S.over||S.turn!==p)return;
+  ev=null;
+  const cs=[...new Set(S.sup.map(G.col))],f=S.ph==='reveal'?G.reveal(S,cs[Math.random()*cs.length|0]):null;
+  if(f!=null){S.last=f;ev={p,flip:f};say(`${S.pl[p].name} flipped ${f}: out of time.`)}else say(`${S.pl[p].name}: Out of time, turn over.`);
+  endTurn(p);
+}
+// the turn timer: each phone counts from when it saw the turn start; the host's phone moves for a person whose time is up
+// shortcut: a reload starts the count of the turn again, fine among friends
+const TK={k:''};
+setInterval(()=>{
+  const c=$('#clk'),P=S?.pl?.[S.turn];
+  if(!NET?.seats||!S?.tl||S.over||!P?.human||P.out){c.hidden=true;TK.k='';return}
+  const k=S.at+':'+S.no;
+  if(k!==TK.k){TK.k=k;TK.t0=Date.now()}
+  // the first turn also waits for the deal to play out
+  const left=S.tl+(S.no?0:4)-(Date.now()-TK.t0)/1000;
+  c.hidden=false;c.textContent=Math.max(0,Math.min(S.tl,Math.ceil(left)));c.classList.toggle('low',left<=5);
+  c.setAttribute('aria-label',`${Math.max(0,Math.ceil(left))} seconds left for ${S.turn===0?'you':P.name}`);
+  // a second's grace, for friends' phones that saw the turn start a moment later
+  if(NET.host&&left<-1)timeUp(S.turn);
+},250);
 function passBy(p){if(!S.over&&S.turn===p&&S.ph==='idle')endTurn(p)}
 // out of the game: a wrong call in a room, or leaving it; the others play on
 function outBy(p,why){
@@ -604,7 +630,7 @@ function hideOv(){if(RP){clearInterval(RP.tm);RP=null}$('#ov').hidden=true;busy=
 function closeOv(){hideOv();runBots()}
 function newForm(){
   if(NET&&!NET.seats)return lobbyCard();
-  if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p>${NET.host?hintOpt('rhint'):''}<div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
+  if(NET)return ov(`<h2>Room ${NET.code}</h2><p>${NET.host?'Deal again for the same players, or close the room and go back to playing alone.':'Only the host can deal. You can leave the room and go back to playing alone.'}</p>${NET.host?hintOpt('rhint')+timerOpt('rtsec'):''}<div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button type="button" class="ghost" data-a="leave">${NET.host?'Close the room':'Leave the room'}</button>${NET.host?'<button type="button" class="go" data-a="again">Deal again</button>':''}</div>`);
   const nb=S?S.pl.length-1:2,lv=S?S.level:'normal',dd=days()[today()],sk=streak().now;
   ov(`<h2>New game</h2><form id="fNew"><fieldset><legend>Computer rivals</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="b" value="${v}" ${v===nb?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="l" value="${v}" ${v===lv?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset><p>Easy rivals ask random questions and take their time. Normal ones call sooner. Hard ones ask the best question every turn but still wait a little. Very hard ones call the moment they are sure. None means a solo puzzle: find your five in as few turns as you can. Starting a new game ends this one.</p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Deal</button></div></form><h2 style="margin-top:18px">Daily puzzle</h2><p>One deal a day, the same on every phone. Play it alone, then compare your turns with friends.${dd?` <b>Today: ${dd.ok?`solved in ${dd.turns} turns`:'wrong call'}.</b>`:''}${sk?` <b>Streak: ${sk} day${sk>1?'s':''}.</b>`:''}</p><div class="acts"><button type="button" class="ghost" data-a="days">History</button><button type="button" class="go" data-a="daily">${dd?'Play again (practice)':"Play today's puzzle"}</button></div><h2 style="margin-top:18px">Play with friends</h2><p>2 to 4 players, each on their own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps the game open; the others join with the room code. The host can fill empty seats with computer players.</p><div class="acts"><button type="button" class="ghost" data-a="joinf">Join a room</button><button type="button" class="go" data-a="host">Host a room</button></div>`);
 }
@@ -616,9 +642,12 @@ function joinForm(code){
   ov(`<h2>Join a room</h2><form id="fJoin"><label class="nm">Room code<input class="code" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}"></label><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label><p class="err" id="jErr" role="alert"></p><div class="acts"><button type="button" class="ghost" data-a="close">Cancel</button><button class="go">Join</button></div></form>`);
 }
 // the host decides whether everyone in the room gets the Best question button (S.nohint, sent with the table)
+// and how long each person's turn may take (S.tl, seconds; 0 = no timer)
+const TS=[0,10,20,30,45,60];
+const timerOpt=k=>`<fieldset><legend>Turn timer</legend><div class="seg">${TS.map(v=>`<label><input type="radio" name="${k}" value="${v}" ${v===NET.tsec?'checked':''}><span>${v?v+' s':'Off'}</span></label>`).join('')}</div></fieldset>`;
 const hintOpt=k=>`<label class="opt"><input type="checkbox" name="${k}" ${NET.hint?'checked':''}><span>Best question hint<small>Everyone can ask for the question a Very hard rival would ask.</small></span></label>`;
 function lobbyCard(){
-  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label>${NET.host?`<fieldset><legend>Computer players</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="nb" value="${v}" ${v===NET.bots?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="lv" value="${v}" ${v===NET.level?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset>${hintOpt('hint')}`:'<p class="lbl" id="nhint"></p>'}<div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
+  ov(`<h2>${NET.host?'Your room':'Room'}</h2><p class="big">${NET.code}</p><p>${NET.host?'Friends open Unseen, tap New game, then Join a room and type this code. Or send them the link.':'Waiting for the host to deal…'}</p><p class="lbl" id="nst"></p><ol class="who" id="who"></ol><form id="fRoom"><label class="nm">Your name<input name="pname" maxlength="12" autocomplete="nickname" value="${esc(myName())}"></label>${NET.host?`<fieldset><legend>Computer players</legend><div class="seg">${[0,1,2,3].map(v=>`<label><input type="radio" name="nb" value="${v}" ${v===NET.bots?'checked':''}><span>${v||'None'}</span></label>`).join('')}</div></fieldset><fieldset><legend>How sharp they are</legend><div class="seg">${Object.keys(G.LV).map(v=>`<label><input type="radio" name="lv" value="${v}" ${v===NET.level?'checked':''}><span>${G.LV[v].name}</span></label>`).join('')}</div></fieldset>${hintOpt('hint')}${timerOpt('tsec')}`:'<p class="lbl" id="nhint"></p>'}<div class="acts"><button type="button" class="ghost" data-a="leave">Leave</button>${NET.host?'<button type="button" class="ghost" data-a="share">Send link</button><button class="go" id="dealB">Deal</button>':''}</div></form>`);
   lobbyList();
 }
 // refresh the open room card in place, so typing a name isn't interrupted
@@ -627,14 +656,14 @@ function lobbyList(){
   const hum=NET.players.length,nb=Math.min(NET.bots,4-hum);
   $('#who').innerHTML=NET.players.map(p=>`<li>${esc(p.name)}${p.id===myId?' (you)':''}</li>`).join('')+`<li>Computer (${G.LV[NET.level].name.toLowerCase()})</li>`.repeat(nb);
   $('#nst').textContent=NET.st==='online'?(NET.host?`${hum+nb} of 4 players`:''):'Connecting…';
-  if($('#nhint'))$('#nhint').textContent=`Best question hint: ${NET.hint?'on':'off'}`;
+  if($('#nhint'))$('#nhint').textContent=`Best question hint: ${NET.hint?'on':'off'} · Turn timer: ${NET.tsec?NET.tsec+' s':'off'}`;
   // computer players only take the seats friends haven't
   document.querySelectorAll('#fRoom input[name=nb]').forEach(i=>{i.disabled=+i.value>4-hum});
   if($('#dealB'))$('#dealB').disabled=hum+nb<2||NET.st!=='online';
 }
 async function enter(code,host,R){
   leave();
-  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,bots:R?.bots||0,level:G.LV[R?.level]?R.level:'normal',hint:R?.hint??true,st:'connecting',sent:''};
+  const me=NET={code,host,players:R?.players||(host?[{id:myId,name:myName()}]:[]),seats:R?.seats||null,bots:R?.bots||0,level:G.LV[R?.level]?R.level:'normal',hint:R?.hint??true,tsec:TS.includes(R?.tsec)?R.tsec:20,st:'connecting',sent:''};
   if(R)S=R.S;
   save();
   if(!NET.seats)lobbyCard();else draw();
@@ -665,7 +694,7 @@ function hello(){
   NET.heard=false;NET.R.send({t:'join',f:myId,name:myName()});
   clearTimeout(NET.wt);NET.wt=setTimeout(()=>{if(NET&&!NET.host&&!NET.heard)NET.R.next()},6000);
 }
-const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players,bots:NET.bots,level:NET.level,hint:NET.hint});
+const sendLobby=()=>NET.R?.send({t:'lobby',f:myId,players:NET.players,bots:NET.bots,level:NET.level,hint:NET.hint,tsec:NET.tsec});
 // the host sends the table after every change (log trimmed, its own pad and choices left out)
 function share(force){
   if(!NET?.host||!NET.seats||!NET.R)return;
@@ -677,7 +706,7 @@ function deal(){
   const hum=NET.players.length,nb=Math.min(NET.bots,4-hum);
   if(hum+nb<2)return;
   // friends take the first seats, computer players the rest
-  S=G.newGame(hum+nb-1,NET.level);S.nohint=!NET.hint;
+  S=G.newGame(hum+nb-1,NET.level);S.nohint=!NET.hint;S.tl=NET.tsec;
   const bn=['Nok','Tam','Ploy','Mai'].filter(n=>!NET.players.some(p=>p.name===n));
   // names must differ, since the log goes by name
   S.pl.forEach((p,i)=>{if(i>=hum){p.name=bn[i-hum];return}const b=NET.players[i].name;let n=b,k=2;while(S.pl.slice(0,i).some(q=>q.name===n))n=b.slice(0,9)+' '+k++;p.name=n;p.human=true});
@@ -703,7 +732,7 @@ function onNet(m){
     return;
   }
   if(m.t==='lobby'||m.t==='state'||m.t==='full')NET.heard=true;
-  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));NET.bots=Math.min(3,Math.max(0,m.bots|0));NET.level=G.LV[m.level]?m.level:'normal';NET.hint=m.hint!==false;lobbyList()}
+  if(m.t==='lobby'&&!NET.seats&&Array.isArray(m.players)){NET.players=m.players.slice(0,4).map(p=>({id:String(p.id),name:clean(p.name)}));NET.bots=Math.min(3,Math.max(0,m.bots|0));NET.level=G.LV[m.level]?m.level:'normal';NET.hint=m.hint!==false;NET.tsec=TS.includes(m.tsec)?m.tsec:20;lobbyList()}
   if(m.t==='state')onState(m);
   if(m.t==='full'){leave();ov(`<h2>Can't join</h2><p>That room is full, or its game has already started.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
   if(m.t==='bye'){leave();ov(`<h2>Room closed</h2><p>The host closed the room.</p><div class="acts"><button type="button" class="go" data-a="close">OK</button></div>`)}
@@ -715,6 +744,7 @@ function onState(m){
   const n=v.pl.length,r=i=>(i-k+n)%n,prev=S;
   v.pl=[...v.pl.slice(k),...v.pl.slice(0,k)];
   v.pl.forEach(p=>{p.name=clean(p.name)});
+  v.tl=TS.includes(v.tl)?v.tl:0;
   v.turn=r(v.turn);
   if(v.over&&v.over.w>=0)v.over.w=r(v.over.w);
   const gid=x=>x?.pl?.map(p=>p.t.join()).join('|'),same=NET.seats&&gid(prev)===gid(v);
@@ -904,6 +934,8 @@ document.addEventListener('change',e=>{
   // a new name in the room card goes to the others straight away
   if(i.form?.id==='fRoom'&&NET?.host&&(i.name==='nb'||i.name==='lv'||i.name==='hint')){if(i.name==='nb')NET.bots=+i.value;else if(i.name==='lv')NET.level=i.value;else NET.hint=i.checked;save();sendLobby();lobbyList()}
   if(i.name==='rhint'&&NET?.host&&S){NET.hint=i.checked;S.nohint=!NET.hint;commit();return}
+  if(i.name==='tsec'&&NET?.host){NET.tsec=+i.value;save();sendLobby();lobbyList()}
+  if(i.name==='rtsec'&&NET?.host&&S){NET.tsec=+i.value;S.tl=NET.tsec;commit();return}
   if(i.form?.id==='fRoom'&&i.name==='pname'&&NET){setName(i.value);if(NET.host){NET.players[0].name=myName();sendLobby()}else hello()}
   if(i.form?.id!=='fPrefs')return;
   prefs[i.name]=i.checked;lsSet('unseen-prefs',prefs);applyPrefs();if(!prefs.simple&&!T3)mount3d();draw();
