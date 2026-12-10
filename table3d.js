@@ -8,7 +8,7 @@ import {RoomEnvironment} from 'three/addons/RoomEnvironment.js';
 const PW = 1.5, PH = 1.7, PD = 0.5;
 const BODY = ['#e0473d', '#f4b83a', '#2fa66a', '#2f7fe0', '#9a6bff'];
 const INK = ['#c22f27', '#9a6200', '#177a45', '#1a57b3', '#6c3fcc'];
-const ICON = ['lady_beetle', 'hatching_chick', 'frog', 'spouting_whale', 'unicorn'];
+const ICON = ['crab', 'duck', 'frog', 'betta', 'rabbit']; // piece backs, drawn by design/backs.html
 const SEAT = {
   you: {x: 0, z: 6.1, yaw: 0, s: 1},
   // rivals' racks are smaller than yours, so a phone screen has room for the face-down pieces
@@ -127,10 +127,10 @@ export async function mountTable(box, G, on) {
   // the pieces
   const loader = new THREE.TextureLoader();
   const bodyGeo = new RoundedBoxGeometry(PW, PH, PD, 5, 0.17);
-  const inlayGeo = new THREE.PlaneGeometry(1.12, 1.32), stickerGeo = new THREE.PlaneGeometry(1.32, 1.32), smallGeo = new THREE.PlaneGeometry(0.3, 0.3), markGeo = new THREE.PlaneGeometry(0.62, 0.62);
+  const inlayGeo = new THREE.PlaneGeometry(1.12, 1.32), backGeo = new THREE.PlaneGeometry(1.26, 1.46), smallGeo = new THREE.PlaneGeometry(0.3, 0.3), markGeo = new THREE.PlaneGeometry(0.62, 0.62);
   const decal = extra => ({transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, ...extra});
-  const stickerMat = ICON.map(name => {
-    const t = loader.load(new URL(`stickers/${name}.png`, import.meta.url).href, kick); // relative to this file, so any page can mount the table
+  const backMat = ICON.map(name => {
+    const t = loader.load(new URL(`backs/${name}.png`, import.meta.url).href, kick); // relative to this file, so any page can mount the table
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return new THREE.MeshStandardMaterial(decal({map: t, alphaTest: 0.05, roughness: 0.6, envMapIntensity: 0.4}));
   });
@@ -170,7 +170,7 @@ export async function mountTable(box, G, on) {
     bodies.push(body);
     const front = new THREE.Mesh(inlayGeo, inlayMat(n));
     front.position.z = PD / 2 + 0.003;
-    const back = new THREE.Mesh(stickerGeo, stickerMat[c]);
+    const back = new THREE.Mesh(backGeo, backMat[c]);
     back.position.z = -PD / 2 - 0.003; back.rotation.y = Math.PI;
     const shape = new THREE.Mesh(smallGeo, shapeMat[c]);
     shape.position.set(0.47, 0.57, -PD / 2 - 0.004); shape.rotation.y = Math.PI; shape.visible = cb;

@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <title>Unseen number game</title>
+<meta name="claude:search" content="A number deduction board game for phones. Work out the five hidden numbers on your own rack by flipping coloured pieces and asking where they sort or whether the dots match. Play solo, against computer rivals, a daily puzzle or in online rooms, on a 3D wooden table with animal-backed pieces and a pencil pad.">
 <script>if(navigator.standalone)document.documentElement.classList.add('sa')</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +56,7 @@ main{display:grid;gap:16px;padding-bottom:18px}
 .tl i b{width:5px;height:5px;border-radius:50%;background:currentColor}
 .sm{--s:36px}
 .sm i b{width:4px;height:4px}
-.bk{background:var(--c);color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--c),#000 40%),0 6px 10px #0006}
+.bk{background:radial-gradient(circle,#fff calc(var(--s)*.4),#0000 calc(var(--s)*.4 + 1px)) var(--c);color:var(--ink);box-shadow:0 3px 0 color-mix(in srgb,var(--c),#000 40%),0 6px 10px #0006}
 .pile{--s:48px;box-shadow:3px -3px 0 -1px color-mix(in srgb,var(--c),#000 25%),6px -6px 0 -2px color-mix(in srgb,var(--c),#000 45%),0 6px 10px #0006;margin:6px 6px 0 0}
 .pile:disabled{filter:brightness(.8) saturate(.8)}
 .pile.zero{opacity:.3}
@@ -734,7 +735,7 @@ function guessForm(){
 }
 function prefsForm(){
   const st=stats(),o=(k,t,s)=>`<label class="opt"><input type="checkbox" name="${k}" ${prefs[k]?'checked':''}><span>${t}<small>${s}</small></span></label>`;
-  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('simple','Simple view','A flat table with your pad, no 3D: everything at a glance.')}${o('piles','Colour piles','Face-down pieces in five piles by colour, easy to tap. Off: one mixed heap.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">Animal art: <a href="stickers/LICENSE-fluent-emoji.txt" target="_blank" rel="noopener">Microsoft Fluent Emoji</a>, MIT licence. 3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
+  ov(`<h2>Settings</h2><form id="fPrefs">${o('sound','Sound','Flips, slides and the pencil on your pad.')}${o('fast','Fast moves','Pieces move quicker. A tap on the table skips a move. Reduce Motion in the iPhone settings stops the moves.')}${o('cb','Colour-blind shapes','● ▲ ■ ◆ ★ on the piece backs and the pad.')}${o('hint','Hint','Shows how many sets of five still fit what you know.')}${o('simple','Simple view','A flat table with your pad, no 3D: everything at a glance.')}${o('piles','Colour piles','Face-down pieces in five piles by colour, easy to tap. Off: one mixed heap.')}${o('dock','Pad always open','On a phone, the pad sits under the table instead of behind the Pad button.')}<h2 style="margin-top:16px">Stats</h2><div class="stats"><div><b>${st.played}</b><span>played</span></div><div><b>${st.won}</b><span>won${st.played?` (${Math.round(100*st.won/st.played)}%)`:''}</span></div><div><b>${st.best??'–'}</b><span>best solo turns</span></div></div><p class="credit">3D: <a href="vendor/three/LICENSE" target="_blank" rel="noopener">three.js</a>, MIT licence. Sounds made with Earshot.</p><div class="acts"><button class="go">Done</button></div></form>`);
 }
 // the results table: the winner on top, then everyone's five and how many questions they asked
 // open: first showing at game end, when the closed eye opens (with a flip sound) as your five are revealed
